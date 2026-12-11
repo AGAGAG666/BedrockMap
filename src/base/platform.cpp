@@ -33,6 +33,16 @@
 #include "loguru/loguru.hpp"
 #endif
 
+#if defined(BEDROCKMAP_NEEDS_NANOSLEEP64)
+#include <time.h>
+#include <pthread_time.h>
+
+// The bundled Win64 LevelDB uses the explicitly named 64-bit entry point.
+extern "C" int nanosleep64(const timespec* request, timespec* remaining) {
+    return nanosleep(request, remaining);
+}
+#endif
+
 namespace platform {
     namespace {
 #if defined(_WIN32) && defined(BEDROCKMAP_ENABLE_CRASH_HANDLER)
