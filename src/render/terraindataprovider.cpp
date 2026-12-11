@@ -454,7 +454,7 @@ QVector<ActorSprite> TerrainDataProvider::actorSprites(const ChunkArea& area, in
     if (!active_ || !loader_ || !loader_->isOpen() || !area.valid() || max_sprites <= 0) return result;
     if (world_entities_ && world_entities_->loaded() && !world_entities_->stale())
         return world_entities_->actorSprites(area.minChunkX, area.minChunkZ, area.maxChunkX, area.maxChunkZ, area.dimension,
-                                            render_style, max_sprites);
+                                            loader_->filter(), render_style, max_sprites);
 
     const int region_x0 = floorDiv(area.minChunkX, constant::RW) * constant::RW;
     const int region_z0 = floorDiv(area.minChunkZ, constant::RW) * constant::RW;
