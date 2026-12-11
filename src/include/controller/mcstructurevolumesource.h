@@ -6,6 +6,7 @@
 /// Loads block volumes from mcstructure data. Editing is intentionally unsupported.
 class McstructureVolumeSource final : public BlockVolumeSource {
    public:
+    explicit McstructureVolumeSource(const ResourceManager& resources) : resources_(resources) {}
     [[nodiscard]] BlockVolumeLoadResult load(const BlockVolumeRequest& request,
                                              const std::function<void(int)>& reportProgress) const override;
     [[nodiscard]] std::string exportStructure(const BlockVolume& volume, const bl::block_box& localBounds,
@@ -13,7 +14,10 @@ class McstructureVolumeSource final : public BlockVolumeSource {
 
     /// Load a file, raw bytes or a parsed root. Chunk area requests are rejected.
     [[nodiscard]] static BlockVolumeLoadResult loadStructure(const BlockVolumeRequest& request,
-                                                             const std::function<void(int)>& reportProgress);
+                                                             const std::function<void(int)>& reportProgress,
+                                                             const ResourceManager* resources, bool loadDocument = false);
+   private:
+    const ResourceManager& resources_;
 };
 
 #endif  // BEDROCKMAP_MCSTRUCTUREVOLUMESOURCE_H

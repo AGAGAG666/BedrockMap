@@ -10,6 +10,7 @@
 #include <QMutexLocker>
 #include <QRegularExpression>
 #include <QStringList>
+#include <QVariantMap>
 #include <algorithm>
 #ifdef Q_OS_ANDROID
 #include <android/log.h>
@@ -429,42 +430,74 @@ void LogModel::copyAll() {
     copyText(viewing_history_ ? snapshotEntries(historical_entries_, false) : snapshot());
 }
 
+QVariantList LogModel::historicalFiles() const {
+    QVariantList files;
+    const QDir directory(app_paths::logDirectory());
+    const auto entries = directory.entryInfoList({QStringLiteral("*.log")}, QDir::Files | QDir::NoSymLinks, QDir::Time);
+    for (const auto& entry : entries) {
+        if (entry.absoluteFilePath() == QFileInfo(log_file_).absoluteFilePath()) continue;
+        files.append(QVariantMap{{QStringLiteral("name"), entry.fileName()},
+            {QStringLiteral("modified"), entry.lastModified().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))}});
+    }
+    return files;
+}
+
+QString LogModel::historicalPath(const QString& fileName) const {
+    if (fileName.isEmpty() || QFileInfo(fileName).fileName() != fileName || !fileName.endsWith(QStringLiteral(".log"))) return {};
+    const QFileInfo source(QDir(app_paths::logDirectory()).filePath(fileName));
+    return source.isFile() && !source.isSymLink() ? source.absoluteFilePath() : QString{};
+}
+
+bool LogModel::saveHistorical(const QString& fileName, const QUrl& destination) {
+    const auto path = historicalPath(fileName);
+    if (!path.isEmpty()) return saveFile(path, destination);
+    error_ = tr("The selected log file is not available.");
+    emit errorChanged();
+    return false;
+}
+
+bool LogModel::saveForMcp(const QString& historyName, const QUrl& destination) {
+    drain();
+    if (historyName.isEmpty()) return saveFile(log_file_, destination, true);
+    const auto path = historicalPath(historyName);
+    if (!path.isEmpty()) return saveFile(path, destination, true);
+    error_ = tr("The selected log file is not available.");
+    emit errorChanged();
+    return false;
+}
+
 bool LogModel::save(const QUrl& destination) {
     drain();
+    return saveFile(viewing_history_ ? historical_path_ : log_file_, destination);
+}
+
+bool LogModel::saveFile(const QString& sourcePath, const QUrl& destination, bool redact) {
     error_.clear();
     if ((!destination.isLocalFile() && !platform::isContentUri(destination)) || destination.isEmpty()) {
         error_ = tr("The selected log destination is not supported.");
-    } else if (viewing_history_) {
-        QFile source(historical_path_);
-        const QString writeError = io::DocumentIo::writeStream(destination, [&source](QIODevice& file) {
-            if (!source.open(QIODevice::ReadOnly)) return source.errorString();
-            while (!source.atEnd()) {
-                const QByteArray bytes = source.read(256 * 1024);
-                if (source.error() != QFileDevice::NoError) return source.errorString();
-                if (file.write(bytes) != bytes.size()) return file.errorString();
-            }
-            return QString();
-        });
-        if (!writeError.isEmpty()) error_ = tr("Could not save logs: %1").arg(writeError);
-    } else if (destination.isLocalFile() && !log_file_.isEmpty() &&
-               io::DocumentIo::canonicalLocalPath(destination.toLocalFile()) == io::DocumentIo::canonicalLocalPath(log_file_)) {
-        error_ = tr("Choose a different file from the active log file.");
+    } else if (destination.isLocalFile() && !sourcePath.isEmpty() &&
+               io::DocumentIo::canonicalLocalPath(destination.toLocalFile()) == io::DocumentIo::canonicalLocalPath(sourcePath)) {
+        error_ = tr("Choose a different file from the source log.");
     } else {
         loguru::flush();
-        QFile source(log_file_);
-        const QString writeError = io::DocumentIo::writeStream(destination, [this, &source](QIODevice& file) {
-            if (!log_file_.isEmpty() && !source.open(QIODevice::ReadOnly)) return source.errorString();
+        QFile source(sourcePath);
+        const QString writeError = io::DocumentIo::writeStream(destination, [this, &source, &sourcePath, redact](QIODevice& file) {
+            if (!sourcePath.isEmpty() && !source.open(QIODevice::ReadOnly)) return source.errorString();
             if (!source.isOpen()) {
-                const QByteArray bytes = (snapshot(true) + QLatin1Char('\n')).toUtf8();
+                QStringList lines = snapshot(true).split(QLatin1Char('\n'));
+                if (redact) for (auto& line : lines)
+                    if (line.contains(QStringLiteral("leveldb_xor_key"), Qt::CaseInsensitive)) line = QStringLiteral("[redacted]");
+                const QByteArray bytes = (lines.join(QLatin1Char('\n')) + QLatin1Char('\n')).toUtf8();
                 return file.write(bytes) == bytes.size() ? QString() : file.errorString();
             }
             // Freeze the byte count so concurrent logging cannot extend export
             // indefinitely. The full file includes entries evicted from the UI.
             qint64 remaining = source.size();
             while (remaining > 0) {
-                const QByteArray bytes = source.read(std::min<qint64>(remaining, 256 * 1024));
+                const QByteArray bytes = redact ? source.readLine(remaining + 1) : source.read(std::min<qint64>(remaining, 256 * 1024));
                 if (bytes.isEmpty()) return source.errorString();
-                if (file.write(bytes) != bytes.size()) return file.errorString();
+                const QByteArray output = redact && bytes.toLower().contains("leveldb_xor_key") ? QByteArray("[redacted]\n") : bytes;
+                if (file.write(output) != output.size()) return file.errorString();
                 remaining -= bytes.size();
             }
             return QString();

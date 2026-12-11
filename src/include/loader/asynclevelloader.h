@@ -65,6 +65,7 @@ class AsyncLevelLoader : public QObject {
     // AsyncLevelLoader and its region scheduler/cache are UI-thread owned.
     // Chunk tasks run on the scheduler pool while the loader remains open.
     explicit AsyncLevelLoader(ResourceManager* resources = nullptr);
+    [[nodiscard]] ResourceManager* resources() const { return resources_; }
 
     ~AsyncLevelLoader() override;
 
@@ -99,6 +100,7 @@ class AsyncLevelLoader : public QObject {
     const MapFilter& filter() const { return this->map_filter_; }
     /// Drop all baked regions and restart work with the current filter.
     void reloadFilteredRegions();
+    void refreshResources();
 
     void setTransparentVoid(bool v) { transparent_void_.store(v); }
 
@@ -133,7 +135,17 @@ class AsyncLevelLoader : public QObject {
         return chunk_coords_service_.boundingBox(dimension);
     }
 
+    [[nodiscard]] std::optional<std::vector<bl::chunk_pos>> legacyEntityChunks() const {
+        if (!preload_all_chunk_coords_ || !chunk_coords_service_.ready()) return std::nullopt;
+        return chunk_coords_service_.index().legacyEntityChunks();
+    }
+
     void loadGlobalData(GlobalNBTLoadResult& result, std::atomic_bool& stop);
+    WorldEntityScanResult scanWorldEntities(const std::atomic_bool& stop,
+        const std::function<void(const WorldEntityScanProgress&)>& progress,
+        const std::optional<std::vector<bl::chunk_pos>>& legacyChunks) {
+        return storage_.scanWorldEntities(stop, progress, legacyChunks);
+    }
 
    public:
     /*region cache*/
@@ -167,6 +179,8 @@ class AsyncLevelLoader : public QObject {
 
     bool deleteChunks(std::span<const bl::chunk_pos> chunks);
     bool putRawChunks(std::span<const bl::raw_chunk> chunks);
+    bool clearChunkEntities(const bl::chunk_pos& p);
+    WorldEntityDeleteResult deleteRegionEntities(const std::vector<WorldEntityTarget>& targets, const bl::chunk_pos& region);
 
     [[nodiscard]] bl::raw_chunk makeVoidRawChunk(const bl::chunk_pos& p) const;
     bool createVoidChunks(std::span<const bl::chunk_pos> chunks);
@@ -206,6 +220,7 @@ class AsyncLevelLoader : public QObject {
     ChunkRegion* peekRegion(const region_pos& p, bool& empty);
 
    private:
+    ResourceManager* resources_{nullptr};
     std::atomic_bool loaded_{false};
     ChunkStorage storage_;
     RegionCacheManager cache_manager_;

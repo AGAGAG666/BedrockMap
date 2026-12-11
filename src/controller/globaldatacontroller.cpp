@@ -122,7 +122,7 @@ void GlobalNbtSection::reloadMapPreview() {
 
 void GlobalNbtSection::enableStructurePreview() {
     if (structure_preview_) return;
-    structure_preview_ = std::make_unique<BlockVolumeController>(std::make_unique<McstructureVolumeSource>(), context_);
+    structure_preview_ = std::make_unique<BlockVolumeController>(std::make_unique<McstructureVolumeSource>(context_.resources()), context_);
     connect(document_, &NbtDocumentController::currentIndexChanged, this, &GlobalNbtSection::reloadStructurePreview);
     reloadStructurePreview();
 }

@@ -43,7 +43,7 @@ Item {
     // Overlay switches live in the session's map state, so each world keeps its own.
     readonly property var overlays: mapController ? mapController.overlays : ({})
     property int section: 0
-    property bool restoringSection: false
+    property bool restoringSection: true
     property bool compact: Theme.compact
     readonly property int selectionChunkCount: mapController ? mapController.selectionChunkCount : 0
     property bool layerPanelOpen: false
@@ -258,9 +258,9 @@ Item {
 
     Connections {
         target: workspace.childPages
-        function onNavigated(previousRoute, nextRoute) {
-            if (workspace.session)
-                workspace.session.workspaceRoute = nextRoute
+        function onCurrentRouteChanged() {
+            if (workspace.session && !workspace.restoringSection)
+                workspace.session.workspaceRoute = workspace.childPages.currentRoute
         }
     }
 
@@ -268,6 +268,14 @@ Item {
         target: workspace.session
         function onWorkspaceSectionChanged() {
             workspace.restoreSection()
+        }
+        function onWorkspaceRouteChanged() {
+            if (!session || childPages.currentRoute === session.workspaceRoute)
+                return
+            if (session.workspaceRoute === "root")
+                childPages.reset("root")
+            else
+                childPages.open(session.workspaceRoute)
         }
     }
 
@@ -309,6 +317,19 @@ Item {
             return false
         mapController.gotoBlock(Math.round(x), Math.round(z))
         return true
+    }
+    function jumpToEntityRegion(dimension, x, z) {
+        if (!mapController || mapController.operationRunning || importPending)
+            return
+        section = 0
+        childPages.reset("root")
+        mapController.setDimension(dimension)
+        xField.text = String(x)
+        zField.text = String(z)
+        mapController.gotoBlock(x, z)
+        if (overlays.Actors)
+            mapController.setOverlay(Number(overlays.Actors.type), true)
+        Qt.inputMethod.hide()
     }
     function submitCoordinates() {
         if (!jumpToCoordinates())
@@ -440,12 +461,12 @@ Item {
 
     onSessionChanged: restoreSessionState()
     Component.onCompleted: restoreSessionState()
-    onGlobalSectionsChanged: if (session && section >= globalSections.length + 1)
-    section = 0
+    onGlobalSectionsChanged: if (session && section >= globalSections.length + 2)
+        section = 0
     onSectionChanged: {
         if (section !== 0) {
             if (canvas)
-            canvas.selectionToolActive = false
+                canvas.selectionToolActive = false
             layerPanelOpen = false
             mapFilterPanelOpen = false
         }
@@ -615,16 +636,30 @@ Item {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.margins: Theme.gapLarge
-                Row {
-                    id: navigationRow
+                Flow {
+                    id: navigationFlow
                     x: navigationToolbar.horizontalPadding
                     height: workspace.mapToolbarRowHeight
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.gapTiny
-                    AppIconButton {
-                        iconName: "zoom_in"
-                        label: qsTr("Zoom in")
-                        onClicked: canvas.zoomIn()
+                    Row {
+                        id: zoomControls
+                        spacing: Theme.gapTiny
+                        AppIconButton {
+                            iconName: "zoom_in"
+                            label: qsTr("Zoom in")
+                            onClicked: canvas.zoomIn()
+                        }
+                        AppIconButton {
+                            iconName: "zoom_out"
+                            label: qsTr("Zoom out")
+                            onClicked: canvas.zoomOut()
+                        }
+                        AppIconButton {
+                            iconName: "locate"
+                            label: qsTr("Return to origin")
+                            onClicked: canvas.centerOnOrigin()
+                        }
                     }
                     AppIconButton {
                         iconName: "zoom_out"
@@ -732,11 +767,20 @@ Item {
             }
         }
 
+        WorldEntityPage {
+            anchors.fill: parent
+            visible: workspace.section === 1
+            controller: workspace.session ? workspace.session.worldEntities : null
+            worldSession: workspace.session
+            canLocate: !!workspace.mapController && !workspace.mapController.operationRunning && !workspace.importPending
+            onLocateRequested: (dimension, x, z) => workspace.jumpToEntityRegion(dimension, x, z)
+        }
+
         GlobalNbtPage {
             anchors.fill: parent
-            visible: workspace.section >= 1
-            section: workspace.section >= 1 && workspace.section - 1 < workspace.globalSections.length
-                     ? workspace.globalSections[workspace.section - 1] : null
+            visible: workspace.section >= 2
+            section: workspace.section >= 2 && workspace.section - 2 < workspace.globalSections.length
+                     ? workspace.globalSections[workspace.section - 2] : null
         }
     }
 

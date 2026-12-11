@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <set>
 
 #include "base/appcontext.h"
 #include "base/binaryclipboard.h"
@@ -188,12 +189,18 @@ QVariantMap MapController::blockCoordinatesAt(const QPointF& view_position) cons
 }
 
 QVariantMap MapController::blockInfoAt(const QPointF& view_position) const {
-    QVariantMap result = blockCoordinatesAt(view_position);
+    const auto block = map_view_state_.blockPosAt(view_position, map_view_state_.viewportSize());
+    return blockInfo(block.x(), block.y());
+}
+
+QVariantMap MapController::blockInfo(int block_x, int block_z) const {
+    const int dimension = this->dimension();
+    QVariantMap result{{QStringLiteral("blockX"), block_x}, {QStringLiteral("blockZ"), block_z},
+                       {QStringLiteral("chunkX"), static_cast<int>(std::floor(block_x / 16.0))},
+                       {QStringLiteral("chunkZ"), static_cast<int>(std::floor(block_z / 16.0))},
+                       {QStringLiteral("dimension"), dimension}};
     if (!loader_ || !loader_->isOpen()) return result;
 
-    const int block_x = result.value(QStringLiteral("blockX")).toInt();
-    const int block_z = result.value(QStringLiteral("blockZ")).toInt();
-    const int dimension = result.value(QStringLiteral("dimension")).toInt();
     const bl::block_pos pos(block_x, 0, block_z);
     const std::string block_name = loader_->getBlockName(pos, dimension);
     const auto tips = loader_->getBlockTips(pos, dimension);
@@ -215,6 +222,19 @@ QVariantMap MapController::voxelViewArea() const {
     }
     if (area.isEmpty()) return result;
 
+    if (setting::current().limitVoxelPreviewArea) {
+        constexpr int max_side = 16;
+        if (area.width() > max_side) {
+            const int center = area.center().x();
+            area.setLeft(center - max_side / 2);
+            area.setRight(area.left() + max_side - 1);
+        }
+        if (area.height() > max_side) {
+            const int center = area.center().y();
+            area.setTop(center - max_side / 2);
+            area.setBottom(area.top() + max_side - 1);
+        }
+    }
     const ChunkArea chunks{area.left(), area.top(), area.right(), area.bottom(), map_view_state_.dim()};
     if (!chunks.valid()) return result;
     result.insert(QStringLiteral("minX"), chunks.minChunkX);
@@ -289,6 +309,12 @@ void MapController::setDimension(int dimension) {
         region_import_.cancel();
     }
     map_view_state_.setDim(dimension);
+}
+
+void MapController::setScale(qreal scale) {
+    applyZoomLimits();
+    const auto viewport = map_view_state_.viewportSize();
+    map_view_state_.setScale(scale, QPointF(viewport.width() / 2.0, viewport.height() / 2.0));
 }
 
 void MapController::transformGesture(qreal factor, const QPointF& previous, const QPointF& position) {
@@ -396,6 +422,8 @@ void MapController::setSelectionMode(int mode) {
     emit selectionModeChanged();
 }
 
+void MapController::replaceSelection(const QRegion& region) { map_view_state_.setSelectionRegion(region); }
+
 void MapController::clearSelection() { map_view_state_.clearSelection(); }
 
 void MapController::beginSelectionDragAt(const QPointF& view_position) {
@@ -424,6 +452,45 @@ bool MapController::deleteSelectionAsync() {
                 success, success ? QString() : QStringLiteral("Some selected chunks could not be deleted."));
         },
         QStringLiteral("delete-selection"));
+}
+
+bool MapController::deleteSelectionEntitiesAsync() {
+    return startSelectionOperation([](AsyncLevelLoader& loader, const QRegion& region, int dimension) {
+        const bool success = ChunkOperator::clearRegionEntities(region, loader, dimension);
+        return SelectionOperationResult::refreshSelection(
+            success, success ? QString() : MapController::tr("Some selected chunk entities could not be deleted."));
+    }, QStringLiteral("delete-selection-entities"));
+}
+
+bool MapController::deleteRegionEntitiesAsync(std::vector<WorldEntityTarget> targets, const bl::chunk_pos& region) {
+    if (targets.empty() || region_import_.active() || region_import_.loading()) return false;
+    QRegion affected(QRect(region.x, region.z, 1, 1));
+    std::set<bl::chunk_pos> sources;
+    for (const auto& target : targets) {
+        if (sources.insert(target.sourceChunk).second) affected += QRect(target.sourceChunk.x, target.sourceChunk.z, 1, 1);
+    }
+    return startRegionOperation([targets = std::move(targets), region](AsyncLevelLoader& loader, const QRegion&, int) {
+        const auto result = loader.deleteRegionEntities(targets, region);
+        if (result.success()) return SelectionOperationResult::refreshSelection(true);
+        QString reason;
+        using Error = WorldEntityDeleteResult::Error;
+        switch (result.error) {
+            case Error::WorldClosed: reason = MapController::tr("The world is closed."); break;
+            case Error::DimensionMismatch: reason = MapController::tr("The entity source dimension does not match the region."); break;
+            case Error::SourceChunkUnavailable: reason = MapController::tr("The entities' source chunk could not be loaded."); break;
+            case Error::InvalidNbt: reason = MapController::tr("The source chunk contains unreadable entity NBT."); break;
+            case Error::InvalidActor: reason = MapController::tr("An entity record is missing its identifier, position or unique ID."); break;
+            case Error::InvalidDigest: reason = MapController::tr("The source chunk has an invalid entity index."); break;
+            case Error::DatabaseRead: reason = MapController::tr("The world database could not be read."); break;
+            case Error::TargetMoved: reason = MapController::tr("An entity moved outside the region. Refresh the entity list."); break;
+            case Error::TargetMissing: reason = MapController::tr("The entity records changed. Refresh the entity list."); break;
+            case Error::None: break;
+        }
+        if (!result.detail.empty()) reason += QStringLiteral("\n") + QString::fromStdString(result.detail);
+        return SelectionOperationResult::refreshSelection(false,
+            MapController::tr("Could not delete region entities.\nSource chunk: X %1, Z %2, dimension %3\n%4")
+                .arg(result.source.x).arg(result.source.z).arg(result.source.dim).arg(reason));
+    }, affected, region.dim, QStringLiteral("delete-region-entities"));
 }
 
 bool MapController::deleteOutsideSelectionAsync() {

@@ -42,7 +42,7 @@ Item {
         property color textColor: Theme.text
         property alias font: recordText.font
         readonly property bool hasIcon: icon.length > 0
-        readonly property bool usesThemeIcon: hasIcon && !icon.startsWith("qrc:/")
+        readonly property bool usesThemeIcon: hasIcon && !icon.startsWith("qrc:/") && !icon.startsWith("data:")
         readonly property real iconSpace: hasIcon ? Theme.iconSmallSize + Theme.gapMedium : 0
         implicitHeight: Math.max(Theme.iconSmallSize, recordText.implicitHeight)
         implicitWidth: leftPadding + rightPadding + recordText.implicitWidth + iconSpace

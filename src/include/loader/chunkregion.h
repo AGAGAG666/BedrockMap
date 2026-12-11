@@ -59,6 +59,7 @@ struct ChunkRegion {
     /// instead of the heap address so recycled allocator addresses cannot make a
     /// stale tile cache entry look current.
     quint64 revision{0};
+    std::shared_ptr<const ResourceManager> resourceSnapshot;
     std::unordered_map<const QImage*, std::vector<bl::vec3>> actors_;             // for render mode 0
     std::map<bl::chunk_pos, std::map<const QImage*, ActorCount>> actors_counts_;  // for render mode 1
     std::vector<bl::hardcoded_spawn_area> HSAs_;
@@ -105,11 +106,6 @@ struct RegionRenderResult {
     region_pos pos;
     std::shared_ptr<ChunkRegion> region;
     qint64 load_time{0};
-    qint64 raw_read_time{0};
-    qint64 subchunk_decode_time{0};
-    qint64 biome_decode_time{0};
-    qint64 actor_decode_time{0};
-    qint64 other_decode_time{0};
     qint64 render_time{0};
     TerrainTileSnapshot tile;
 };

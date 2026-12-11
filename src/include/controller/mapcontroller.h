@@ -21,6 +21,7 @@
 #include "model/mapviewstate.h"
 
 class AsyncLevelLoader;
+struct WorldEntityTarget;
 class AppContext;
 
 /// Commands and observable state for one map view.
@@ -70,6 +71,7 @@ class MapController final : public QObject {
     [[nodiscard]] Q_INVOKABLE bool selectionContainsChunkAt(const QPointF& view_position) const;
     [[nodiscard]] Q_INVOKABLE QVariantMap blockCoordinatesAt(const QPointF& view_position) const;
     [[nodiscard]] Q_INVOKABLE QVariantMap blockInfoAt(const QPointF& view_position) const;
+    [[nodiscard]] QVariantMap blockInfo(int x, int z) const;
     [[nodiscard]] Q_INVOKABLE QVariantMap voxelViewArea() const;
     [[nodiscard]] RegionImportController* regionImport() { return &region_import_; }
     Q_INVOKABLE bool beginImportAsync(const QUrl& source, int chunkX, int chunkZ);
@@ -83,6 +85,7 @@ class MapController final : public QObject {
 
     Q_INVOKABLE void setViewportSize(const QSize& size);
     Q_INVOKABLE void setDimension(int dimension);
+    void setScale(qreal scale);
     Q_INVOKABLE void transformGesture(qreal factor, const QPointF& previous, const QPointF& position);
     Q_INVOKABLE void zoomAdjacent(int direction, const QPointF& anchor = {});
     Q_INVOKABLE void pan(qreal dx, qreal dy);
@@ -94,11 +97,14 @@ class MapController final : public QObject {
     Q_INVOKABLE void toggleOverlay(int type);
     Q_INVOKABLE void setSelectionMode(int mode);
     Q_INVOKABLE void clearSelection();
+    void replaceSelection(const QRegion& region);
     Q_INVOKABLE void beginSelectionDragAt(const QPointF& view_position);
     Q_INVOKABLE void updateSelectionDragAt(const QPointF& view_position);
     Q_INVOKABLE void finishSelectionDrag();
     Q_INVOKABLE void cancelSelectionDrag();
     Q_INVOKABLE bool deleteSelectionAsync();
+    Q_INVOKABLE bool deleteSelectionEntitiesAsync();
+    bool deleteRegionEntitiesAsync(std::vector<WorldEntityTarget> targets, const bl::chunk_pos& region);
     Q_INVOKABLE bool deleteOutsideSelectionAsync();
     Q_INVOKABLE bool createVoidSelectionAsync();
     Q_INVOKABLE bool setSelectionBiomeAsync(int biome);

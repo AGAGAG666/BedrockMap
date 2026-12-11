@@ -11,6 +11,7 @@
 #include "controller/blockvolumecontroller.h"
 #include "controller/chunkeditorcontroller.h"
 #include "controller/globaldatacontroller.h"
+#include "controller/worldentitycontroller.h"
 #include "controller/mapcontroller.h"
 #include "controller/workspacesession.h"
 #include "loader/chunkstorage.h"
@@ -18,6 +19,7 @@
 #include "model/mapviewstate.h"
 #include "render/terraindataprovider.h"
 
+class ResourceManager;
 class AsyncLevelLoader;
 class AppContext;
 namespace bl::nbt {
@@ -32,11 +34,14 @@ class WorldSession final : public WorkspaceSession {
     Q_PROPERTY(BlockVolumeController* voxelView READ voxelView CONSTANT)
     Q_PROPERTY(TerrainDataProvider* terrainData READ terrainData CONSTANT)
     Q_PROPERTY(GlobalDataController* globalData READ globalData CONSTANT)
+    Q_PROPERTY(WorldEntityController* worldEntities READ worldEntities CONSTANT)
     Q_PROPERTY(int state READ state NOTIFY stateChanged)
     Q_PROPERTY(int progress READ progress NOTIFY progressChanged)
     Q_PROPERTY(bool indexLoading READ indexLoading NOTIFY indexLoadingChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(bool canSave READ canSave NOTIFY canSaveChanged)
+    Q_PROPERTY(bool canDeleteEntityRegion READ canDeleteEntityRegion NOTIFY entityRegionDeletionChanged)
+    Q_PROPERTY(bool deletingEntityRegion READ deletingEntityRegion NOTIFY entityRegionDeletionChanged)
     Q_PROPERTY(qulonglong scannedKeys READ scannedKeys NOTIFY indexProgressChanged)
     Q_PROPERTY(qulonglong indexedChunks READ indexedChunks NOTIFY indexProgressChanged)
     Q_PROPERTY(int workspaceSection READ workspaceSection WRITE setWorkspaceSection NOTIFY workspaceSectionChanged)
@@ -54,12 +59,18 @@ class WorldSession final : public WorkspaceSession {
     BlockVolumeController* voxelView() { return &voxel_view_; }
     TerrainDataProvider* terrainData() const { return terrain_data_.get(); }
     GlobalDataController* globalData() { return &global_data_; }
+    WorldEntityController* worldEntities() { return &world_entities_; }
     int state() const { return static_cast<int>(state_); }
     int progress() const { return progress_; }
     bool indexLoading() const { return index_loading_; }
     bool failed() const { return state_ == State::Failed; }
     bool ready() const { return state_ == State::Succeeded && !index_loading_; }
-    bool canSave() const { return ready() && !saving() && !voxel_view_.busy() && !voxel_view_.importPreviewActive(); }
+    bool canSave() const {
+        return ready() && !saving() && deleting_entity_region_ < 0 && !voxel_view_.busy() && !voxel_view_.importPreviewActive();
+    }
+    bool canDeleteEntityRegion() const;
+    bool deletingEntityRegion() const { return deleting_entity_region_ >= 0; }
+    Q_INVOKABLE bool deleteEntityRegion(int row);
     qulonglong scannedKeys() const { return scanned_keys_; }
     qulonglong indexedChunks() const { return indexed_chunks_; }
     OpenError openError() const { return open_error_; }
@@ -71,7 +82,7 @@ class WorldSession final : public WorkspaceSession {
     [[nodiscard]] bool titleBarSaveVisible() const override { return true; }
     [[nodiscard]] bool titleBarSaveEnabled() const override { return canSave(); }
     [[nodiscard]] bool titleBarNavigationVisible() const override { return true; }
-    [[nodiscard]] QVariantList titleBarNavigationSections() const override { return global_data_.sections(); }
+    [[nodiscard]] QVariantList titleBarNavigationSections() const override;
     [[nodiscard]] int titleBarNavigationIndex() const override { return workspace_section_; }
     [[nodiscard]] bool saveCompletesAsynchronously() const override { return true; }
 
@@ -79,6 +90,7 @@ class WorldSession final : public WorkspaceSession {
     void close() override;
     [[nodiscard]] bool commit() override;
     void ensureTerrainData();
+    void refreshAddonResources();
     void setActive(bool active) override;
     void setWorkspaceSection(int section);
     void setWorkspaceRoute(const QString& route);
@@ -90,6 +102,7 @@ class WorldSession final : public WorkspaceSession {
     void indexLoadingChanged();
     void readyChanged();
     void canSaveChanged();
+    void entityRegionDeletionChanged();
     void indexProgressChanged();
     void workspaceSectionChanged();
     void workspaceRouteChanged();
@@ -107,12 +120,14 @@ class WorldSession final : public WorkspaceSession {
     void onOpenFinished();
 
     AppContext& context_;
+    std::unique_ptr<ResourceManager> world_resources_;
     MapViewState map_view_state_;
     MapController map_controller_;
     ChunkEditorController chunk_editor_;
     BlockVolumeController voxel_view_;
     std::unique_ptr<TerrainDataProvider> terrain_data_;
     GlobalDataController global_data_;
+    WorldEntityController world_entities_;
     std::unique_ptr<AsyncLevelLoader> loader_;
     std::unique_ptr<AsyncLevelLoader> opening_loader_;
     QFutureWatcher<OpenError> open_watcher_;
@@ -131,6 +146,8 @@ class WorldSession final : public WorkspaceSession {
     int workspace_section_{0};
     QString workspace_route_{QStringLiteral("root")};
     bool closing_{false};
+    int deleting_entity_region_{-1};
+    quint64 entity_delete_revision_{0};
 };
 
 #endif

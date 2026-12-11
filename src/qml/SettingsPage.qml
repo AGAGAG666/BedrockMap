@@ -119,6 +119,14 @@ Item {
         }
     }
 
+    FileUrlDialog {
+        id: addonFileDialog
+        title: qsTr("Import addon resources")
+        fileMode: FileDialog.OpenFile
+        nameFilters: [qsTr("Addon packs (*.mcaddon *.mcpack *.zip)")]
+        onAccepted: App.importAddonResource(selectedUrl)
+    }
+
     Rectangle {
         anchors.fill: parent
         color: "transparent"
@@ -446,6 +454,10 @@ Item {
                     }
                     SettingGroup {
                         title: qsTr("3D view editor")
+                        SettingSwitchRow {
+                            label: qsTr("Limit 3D preview to 16 × 16 chunks")
+                            setting: "limitVoxelPreviewArea"
+                        }
                         SettingColorRow {
                             label: qsTr("Editor color")
                             setting: "chunkEditorHighlightColor"
@@ -488,6 +500,20 @@ Item {
                 }
                 SettingsCategory {
                     category: 4
+                    SettingGroup {
+                        title: qsTr("Addon resources")
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("%1 imported packs").arg(App.addonPackCount)
+                            color: Theme.text
+                            wrapMode: Text.Wrap
+                        }
+                        AppButton {
+                            text: App.importingAddon ? qsTr("Loading addon resources…") : qsTr("Import addon resources")
+                            enabled: !App.importingAddon
+                            onClicked: addonFileDialog.open()
+                        }
+                    }
                     SettingGroup {
                         title: qsTr("World sources")
                         RowLayout {

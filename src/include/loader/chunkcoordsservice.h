@@ -23,7 +23,7 @@ class ChunkCoordsService : public QObject {
     ChunkCoordsService();
     ~ChunkCoordsService();
 
-    void start(bl::bedrock_level& level, std::function<void()> ready, bool overview = false);
+    void start(bl::bedrock_level& level, std::function<void()> ready, bool overview = false, const ResourceManager* resources = nullptr);
     void close();
 
     bool ready() const { return ready_.load(std::memory_order_acquire); }
@@ -31,7 +31,7 @@ class ChunkCoordsService : public QObject {
     /// Mirror a batch of chunk writes into the index before reporting completion.
     void updateChunks(std::span<const std::pair<bl::chunk_pos, bool>> updates);
     void updateOverviews(std::span<const bl::raw_chunk> chunks) {
-        if (overviewEnabled()) index_.updateOverviews(chunks);
+        if (overviewEnabled()) index_.updateOverviews(chunks, resources_);
     }
     bool overviewEnabled() const { return overview_enabled_.load(std::memory_order_acquire); }
 
@@ -45,6 +45,7 @@ class ChunkCoordsService : public QObject {
     void preloadFinished();
 
    private:
+    const ResourceManager* resources_{nullptr};
     QThreadPool preload_pool_;
     std::atomic_bool stop_{false};
     std::atomic_bool ready_{false};

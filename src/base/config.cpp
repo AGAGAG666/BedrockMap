@@ -137,6 +137,7 @@ setting::Settings setting::read() {
     QSettings s(app_paths::configFile(), QSettings::IniFormat);
 
     foreach (const auto& key, s.allKeys()) {
+        if (key.section(QLatin1Char('/'), -1).compare(QStringLiteral("leveldb_xor_key"), Qt::CaseInsensitive) == 0) continue;
         LOG_F(INFO, "Config key: %s, value: %s", key.toStdString().c_str(), s.value(key).toString().toStdString().c_str());
     }
 
@@ -179,6 +180,7 @@ setting::Settings setting::read() {
                                  : QStringLiteral("dark");
     loaded.voidMapColor = loaded.tileColorScheme == QStringLiteral("light") ? QStringLiteral("#141414") : QStringLiteral("#dddddd");
     loaded.voxelSelectionColor = s.value("voxel_selection_color", loaded.voxelSelectionColor).toString();
+    loaded.limitVoxelPreviewArea = s.value("limit_voxel_preview_area", loaded.limitVoxelPreviewArea).toBool();
     loaded.transparentWater = s.value("transparent_water", loaded.transparentWater).toBool();
     s.endGroup();
 
@@ -330,6 +332,7 @@ QString setting::save(const Settings& values) {
     s.setValue("tile_color_scheme", values.tileColorScheme);
     s.setValue("voxel_selection_color", values.voxelSelectionColor);
     s.setValue("transparent_water", values.transparentWater);
+    s.setValue("limit_voxel_preview_area", values.limitVoxelPreviewArea);
     s.endGroup();
 
     s.beginGroup("Cache");

@@ -1,0 +1,43 @@
+name: Build Windows desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - sync/bedrockmap-upstream-20261211
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: jurplel/install-qt-action@v4
+        with:
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
+          version: '6.11.1'
+          arch: win64_mingw
+          modules: qtshadertools qtimageformats
+          tools: tools_mingw1310,qt.tools.win64_mingw1310
+      - name: Build and package Windows x64
+        shell: pwsh
+        env:
+          CC: gcc
+          CXX: g++
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:QT_ROOT = $env:QT_ROOT_DIR
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter fxc.exe -File -Recurse |
+            Where-Object { $_.Directory.Name -eq 'x64' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (-not $fxc) { throw 'Windows SDK fxc.exe was not found.' }
+          $env:PATH = "$($fxc.DirectoryName);$env:PATH"
+          ./scripts/deploy.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BedrockMap-Windows-x86_64
+          path: dist/BedrockMap-*-windows-x86_64.zip
+          if-no-files-found: error
+          retention-days: 7

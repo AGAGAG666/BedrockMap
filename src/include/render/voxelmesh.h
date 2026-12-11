@@ -25,17 +25,20 @@ namespace bl {
 
 /// Dense voxel volume stored as one QRgb per cell. Alpha 0 is empty and
 /// alpha below 255 is transparent.
+class ResourceManager;
+
 class VoxelGrid {
    public:
     VoxelGrid() = default;
     VoxelGrid(int sizeX, int sizeY, int sizeZ)
         : size_x_(sizeX), size_y_(sizeY), size_z_(sizeZ), cells_(static_cast<std::size_t>(sizeX) * sizeY * sizeZ, 0) {}
 
-    [[nodiscard]] static VoxelGrid fromMcstructure(const bl::mcstructure& structure);
+    [[nodiscard]] static VoxelGrid fromMcstructure(const bl::mcstructure& structure, const ResourceManager* resources = nullptr);
     // Combine chunks indexed by [X][Z] before meshing so face culling and AO
     // see adjacent chunks. Trim only empty outer Y layers; preserve internal gaps.
     [[nodiscard]] static VoxelGrid fromChunks(const std::vector<std::vector<bl::chunk*>>& chunks,
-                                              const std::function<void(int)>& reportProgress, int* firstWorldY = nullptr);
+                                              const std::function<void(int)>& reportProgress, int* firstWorldY = nullptr,
+                                              const ResourceManager* resources = nullptr);
 
     [[nodiscard]] int sizeX() const { return size_x_; }
     [[nodiscard]] int sizeY() const { return size_y_; }

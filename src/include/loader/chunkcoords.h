@@ -23,6 +23,8 @@
 #include "base/config.h"
 #include "bedrock_key.h"
 
+class ResourceManager;
+
 namespace bl {
     class bedrock_level;
     class raw_chunk;
@@ -87,6 +89,7 @@ struct ChunkCoordsLoadStats {
 struct ChunkCoordsLoadOptions {
     /// Sample one block per chunk on a second worker and store overview colors.
     bool build_overview{false};
+    const ResourceManager* resources{nullptr};
     std::size_t sampling_queue_bytes{64 * 1024 * 1024};
 };
 
@@ -203,7 +206,7 @@ class ChunkCoordsIndex {
     [[nodiscard]] std::vector<bl::chunk_pos> terrainRegions(int dimension, const QRect& regions) const;
     void updateOverview(const bl::chunk_pos& pos, QRgb color, bool edited = true);
     void updateOverviews(std::span<const bl::chunk_pos> positions, QRgb color, bool edited = true);
-    void updateOverviews(std::span<const bl::raw_chunk> chunks);
+    void updateOverviews(std::span<const bl::raw_chunk> chunks, const ResourceManager* resources = nullptr);
     [[nodiscard]] quint64 overviewRevision() const { return overview_revision_.load(std::memory_order_acquire); }
 
     /// Replay queued writes and enter interactive mode atomically.
@@ -225,7 +228,7 @@ class ChunkCoordsIndex {
     }
 
     bool removeUnlocked(const bl::chunk_pos& pos);
-    [[nodiscard]] static QRgb overviewColorForRaw(const bl::raw_chunk& raw);
+    [[nodiscard]] static QRgb overviewColorForRaw(const bl::raw_chunk& raw, const ResourceManager* resources);
 
    public:
     bool insert(int32_t x, int32_t z, int32_t dim) { return insert(bl::chunk_pos{x, z, dim}); }
@@ -281,6 +284,11 @@ class ChunkCoordsIndex {
         return count;
     }
 
+    [[nodiscard]] std::vector<bl::chunk_pos> legacyEntityChunks() const {
+        auto lock = lockForInteractive();
+        return std::vector<bl::chunk_pos>(legacy_entity_chunks_.begin(), legacy_entity_chunks_.end());
+    }
+
     /// Snapshot all present chunk coordinates in one dimension.
     [[nodiscard]] std::vector<bl::chunk_pos> chunksInDimension(int32_t dim) const;
 
@@ -318,6 +326,7 @@ class ChunkCoordsIndex {
         }
         interactive_.store(false, std::memory_order_release);
         regions_by_dimension_.clear();
+        legacy_entity_chunks_.clear();
         bounds_by_dimension_.clear();
         bounds_dirty_.clear();
         queued_writes_.clear();
@@ -340,6 +349,7 @@ class ChunkCoordsIndex {
     void rebuildBoundingBox(int32_t dim) const;
 
     std::unordered_map<int32_t, RegionSet> regions_by_dimension_;
+    std::unordered_set<bl::chunk_pos> legacy_entity_chunks_;
     mutable std::unordered_map<int32_t, ChunkCoordsBoundingBox> bounds_by_dimension_;
     mutable std::unordered_set<int32_t> bounds_dirty_;
     /// Writes queued while the index is rebuilding.

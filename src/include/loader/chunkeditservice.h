@@ -36,6 +36,7 @@ class ChunkEditService {
     [[nodiscard]] bl::raw_chunk makeVoidRawChunk(const bl::chunk_pos& pos) const;
     ChunkEditResult createVoidChunks(std::span<const bl::chunk_pos> chunks);
     ChunkEditResult setChunkBiomes(std::span<const bl::chunk_pos> chunks, bl::biome biome);
+    bool clearChunkEntities(const bl::chunk_pos& pos);
 
     void clearChunkCache(const bl::chunk_pos& pos);
 

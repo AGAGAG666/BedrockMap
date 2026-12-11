@@ -39,11 +39,6 @@ namespace benchmark {
             int chunks{0};
             bool has_chunks{false};
             qint64 load_us{0};
-            qint64 raw_read_us{0};
-            qint64 subchunk_decode_us{0};
-            qint64 biome_decode_us{0};
-            qint64 actor_decode_us{0};
-            qint64 other_decode_us{0};
             qint64 render_us{0};
             QSize color_size;
             QSize surface_size;
@@ -107,11 +102,6 @@ namespace benchmark {
             stats.chunks = chunks;
             stats.has_chunks = completed->region->chunk_bit_map_.any();
             stats.load_us = completed->load_time * chunks;
-            stats.raw_read_us = completed->raw_read_time * chunks;
-            stats.subchunk_decode_us = completed->subchunk_decode_time * chunks;
-            stats.biome_decode_us = completed->biome_decode_time * chunks;
-            stats.actor_decode_us = completed->actor_decode_time * chunks;
-            stats.other_decode_us = completed->other_decode_time * chunks;
             stats.render_us = completed->render_time * chunks;
             stats.color_size = completed->tile.color.size();
             stats.surface_size = completed->tile.surface.size();
@@ -175,19 +165,9 @@ namespace benchmark {
 
         const RunStats& reference = measured.front();
         double load_ms = 0.0;
-        double raw_read_ms = 0.0;
-        double subchunk_decode_ms = 0.0;
-        double biome_decode_ms = 0.0;
-        double actor_decode_ms = 0.0;
-        double other_decode_ms = 0.0;
         double render_ms = 0.0;
         for (const auto& stats : measured) {
             load_ms += stats.load_us / 1000.0;
-            raw_read_ms += stats.raw_read_us / 1000.0;
-            subchunk_decode_ms += stats.subchunk_decode_us / 1000.0;
-            biome_decode_ms += stats.biome_decode_us / 1000.0;
-            actor_decode_ms += stats.actor_decode_us / 1000.0;
-            other_decode_ms += stats.other_decode_us / 1000.0;
             render_ms += stats.render_us / 1000.0;
             if (stats.chunks != reference.chunks || stats.has_chunks != reference.has_chunks ||
                 stats.tile_hash != reference.tile_hash || stats.color_size != reference.color_size ||
@@ -196,20 +176,12 @@ namespace benchmark {
         }
         const double count = static_cast<double>(measured.size());
         load_ms /= count;
-        raw_read_ms /= count;
-        subchunk_decode_ms /= count;
-        biome_decode_ms /= count;
-        actor_decode_ms /= count;
-        other_decode_ms /= count;
         render_ms /= count;
 
         std::printf("chunks: %d, populated: %s\n", reference.chunks, reference.has_chunks ? "yes" : "no");
         std::printf("wall: min %.2f, median %.2f, mean %.2f, max %.2f ms\n", timing.minimum_ms, timing.median_ms, timing.mean_ms,
                     timing.maximum_ms);
         std::printf("mean phases: load %.2f ms, terrain+tile %.2f ms\n", load_ms, render_ms);
-        std::printf("mean load breakdown: raw read %.2f ms, subchunk decode %.2f ms, biome decode %.2f ms, actor decode %.2f ms, "
-                    "other %.2f ms\n",
-                    raw_read_ms, subchunk_decode_ms, biome_decode_ms, actor_decode_ms, other_decode_ms);
         std::printf("tile: %dx%d color, %dx%d surface, hash %s\n", reference.color_size.width(), reference.color_size.height(),
                     reference.surface_size.width(), reference.surface_size.height(), reference.tile_hash.constData());
         if (const auto peak = peakResidentBytes(); peak > 0)

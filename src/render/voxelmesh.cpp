@@ -6,6 +6,7 @@
 #include <limits>
 #include <utility>
 
+#include "base/resourcemanager.h"
 #include "chunk.h"
 #include "color.h"
 #include "mcstructure.h"
@@ -178,7 +179,7 @@ namespace {
     }
 }  // namespace
 
-VoxelGrid VoxelGrid::fromMcstructure(const bl::mcstructure& structure) {
+VoxelGrid VoxelGrid::fromMcstructure(const bl::mcstructure& structure, const ResourceManager* resources) {
     const int sx = structure.size_x();
     const int sy = structure.size_y();
     const int sz = structure.size_z();
@@ -190,7 +191,12 @@ VoxelGrid VoxelGrid::fromMcstructure(const bl::mcstructure& structure) {
         for (int y = 0; y < sy; ++y) {
             for (int z = 0; z < sz; ++z) {
                 const auto* block = structure.block_at(x, y, z);
-                if (!block || bl::is_air_block_name(block->name) || bl::is_unknown_block_name(block->name)) continue;
+                if (!block || bl::is_air_block_name(block->name)) continue;
+                if (const auto color = resources ? resources->addonBlockColor(block->name) : std::nullopt) {
+                    grid.set(x, y, z, color->rgba());
+                    continue;
+                }
+                if (block->name == "minecraft:unknown") continue;
                 const auto baseColor = bl::get_block_by_name_tag(block->name);
                 // mcstructure files do not carry biome data; use plains as a stable preview biome.
                 const auto c = bl::blend_color_with_biome(block->name, baseColor, bl::biome::plains);
@@ -202,7 +208,7 @@ VoxelGrid VoxelGrid::fromMcstructure(const bl::mcstructure& structure) {
 }
 
 VoxelGrid VoxelGrid::fromChunks(const std::vector<std::vector<bl::chunk*>>& chunks, const std::function<void(int)>& reportProgress,
-                                int* firstWorldY) {
+                                int* firstWorldY, const ResourceManager* resources) {
     if (firstWorldY) *firstWorldY = 0;
     if (chunks.empty()) return {};
     constexpr int chunkWidth = 16;
@@ -235,7 +241,11 @@ VoxelGrid VoxelGrid::fromChunks(const std::vector<std::vector<bl::chunk*>>& chun
                 for (int x = 0; x < chunkWidth; ++x) {
                     for (int z = 0; z < chunkWidth; ++z) {
                         const auto info = chunk->get_block_with_color(x, worldY, z);
-                        if (!bl::is_air_block_name(info.name) && !bl::is_unknown_block_name(info.name)) {
+                        if (const auto color = resources ? resources->addonBlockColor(info.name) : std::nullopt) {
+                            grid.set(chunkX * chunkWidth + x, y, static_cast<int>(chunkZ) * chunkWidth + z, color->rgba());
+                            continue;
+                        }
+                        if (!bl::is_air_block_name(info.name) && info.name != "minecraft:unknown") {
                             const auto c = bl::blend_color_with_biome(info.name, info.color, chunk->get_biome(x, worldY, z));
                             grid.set(chunkX * chunkWidth + x, y, static_cast<int>(chunkZ) * chunkWidth + z, qRgba(c.r, c.g, c.b, c.a));
                         }

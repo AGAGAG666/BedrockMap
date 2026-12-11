@@ -39,13 +39,13 @@ namespace {
     }
 
     std::string_view blockName(const bl::nbt::compound_tag* block) {
-        if (!block) return bl::UNKNOWN_BLOCK_NAME;
+        if (!block) return std::string_view{"minecraft:unknown"};
         const auto* nameTag = block->get("name");
         const auto* name = nameTag ? nameTag->as<const bl::nbt::string_tag*>() : nullptr;
-        return name ? std::string_view(name->value) : bl::UNKNOWN_BLOCK_NAME;
+        return name ? std::string_view(name->value) : std::string_view{"minecraft:unknown"};
     }
 
-    bool isAirBlockName(std::string_view name) { return bl::is_air_block_name(name) || bl::is_unknown_block_name(name); }
+    bool isAirBlockName(std::string_view name) { return bl::is_air_block_name(name) || name == "minecraft:unknown"; }
 
     bool readBlockEntityPosition(const bl::nbt::compound_tag* entity, bl::block_pos& position) {
         if (!entity) return false;
@@ -113,7 +113,7 @@ namespace {
                 // Reserved for the chunk actor-removal API; do not alter entity data yet.
             }
 
-            staged.push_back(source->serialize());
+            staged.push_back(source->to_raw_chunk());
         }
 
         if (staged.empty()) return false;
@@ -192,7 +192,7 @@ std::string BlockVolumeOperator::exportWorldMcstructureData(AsyncLevelLoader& lo
         }
     }
 
-    return builder.build().serialize();
+    return builder.build().to_raw();
 }
 
 BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const bl::mcstructure& structure, const bl::block_pos& position,
@@ -239,7 +239,7 @@ BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const 
                 LOG_F(INFO, "BlockVolumeOperator: creating void chunk (%d, %d) for import", cx, cz);
             }
             auto target = std::make_unique<bl::chunk>(cp);
-            if (!target->deserialize(raw.value())) {
+            if (!target->load_from_raw_chunk(raw.value())) {
                 LOG_F(WARNING, "BlockVolumeOperator: chunk (%d, %d) could not be parsed, aborting import", cx, cz);
                 return fail(
                     QCoreApplication::translate("BlockVolumeOperator", "Target chunk (%1, %2) could not be parsed.").arg(cx).arg(cz));
@@ -342,7 +342,7 @@ BlockVolumeMutationResult BlockVolumeOperator::importMcstructureIntoWorld(const 
 
     std::vector<bl::raw_chunk> staged;
     staged.reserve(edited.size());
-    for (const auto& cp : edited) staged.push_back(targets.at(cp)->serialize());
+    for (const auto& cp : edited) staged.push_back(targets.at(cp)->to_raw_chunk());
     if (!loader.putRawChunks(staged)) {
         return fail(QCoreApplication::translate("BlockVolumeOperator", "Could not update the in-memory chunk cache."));
     }

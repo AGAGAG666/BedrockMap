@@ -79,6 +79,7 @@ void BlockVolumeController::finishOperation() {
         return;
     }
     if (finish) finish();
+    if (resource_refresh_pending_) applyResourceRefresh();
 }
 
 void BlockVolumeController::setOperation(Operation operation) {
@@ -136,6 +137,17 @@ void BlockVolumeController::openArea(const ChunkArea& area) {
     }
     logChunkAreaEvent(loguru::Verbosity_INFO, "open requested", area);
     load(area);
+}
+
+void BlockVolumeController::refreshResources() {
+    resource_refresh_pending_ = true;
+    applyResourceRefresh();
+}
+
+void BlockVolumeController::applyResourceRefresh() {
+    if (busy() || importPreviewActive()) return;
+    resource_refresh_pending_ = false;
+    if (volume_) startLoad(request_, true);
 }
 
 void BlockVolumeController::clearPreview() {

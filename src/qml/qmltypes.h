@@ -7,6 +7,7 @@
 #include "controller/blockvolumecontroller.h"
 #include "controller/chunkeditorcontroller.h"
 #include "controller/globaldatacontroller.h"
+#include "controller/worldentitycontroller.h"
 #include "controller/mapcontroller.h"
 #include "controller/mapitemcontroller.h"
 #include "controller/nbtdocumentcontroller.h"
@@ -86,6 +87,12 @@ struct GlobalDataControllerQml {
     QML_UNCREATABLE("Provided by WorldSession")
 };
 
+struct WorldEntityControllerQml {
+    Q_GADGET
+    QML_FOREIGN(WorldEntityController)
+    QML_ANONYMOUS
+};
+
 struct GlobalNbtSectionQml {
     Q_GADGET
     QML_FOREIGN(GlobalNbtSection)
@@ -119,6 +126,12 @@ struct AppQml {
 
    public:
     static AppController* create(QQmlEngine* engine, QJSEngine*);
+};
+
+struct McpServerQml {
+    Q_GADGET
+    QML_FOREIGN(McpServer)
+    QML_ANONYMOUS
 };
 
 struct SettingsQml {

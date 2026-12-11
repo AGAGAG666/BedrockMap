@@ -264,6 +264,18 @@
         <source>Could not open the containing folder.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Addon resources</source>
+        <translation>Addon resources</translation>
+    </message>
+    <message>
+        <source>Could not load addon resources.</source>
+        <translation>Could not load addon resources.</translation>
+    </message>
+    <message>
+        <source>Loaded %1 addon packs.</source>
+        <translation>Loaded %1 addon packs.</translation>
+    </message>
 </context>
 <context>
     <name>AppDirtyIndicator</name>
@@ -506,6 +518,14 @@
     <message>
         <source>The chunk could not be written to the world.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not export GLB.</source>
+        <translation>Could not export GLB.</translation>
+    </message>
+    <message>
+        <source>Could not generate the structure data.</source>
+        <translation>Could not generate the structure data.</translation>
     </message>
 </context>
 <context>
@@ -1051,6 +1071,14 @@
         <source>Could not save logs: %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Choose a different file from the source log.</source>
+        <translation>Choose a different file from the source log.</translation>
+    </message>
+    <message>
+        <source>The selected log file is not available.</source>
+        <translation>The selected log file is not available.</translation>
+    </message>
 </context>
 <context>
     <name>LogPage</name>
@@ -1133,6 +1161,18 @@
     <message>
         <source>%1 displayed / %2 retained | %3 older entries omitted</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No historical logs</source>
+        <translation>No historical logs</translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation>History</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
     </message>
 </context>
 <context>
@@ -1279,6 +1319,10 @@
         <source>Loading region…</source>
         <translation>Loading region…</translation>
     </message>
+    <message>
+        <source>Deleting selected chunk entities…</source>
+        <translation>Deleting selected chunk entities…</translation>
+    </message>
 </context>
 <context>
     <name>MapContextMenu</name>
@@ -1357,6 +1401,14 @@
     <message>
         <source>Open chunk editor</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete entities only</source>
+        <translation>Delete entities only</translation>
+    </message>
+    <message>
+        <source>Delete chunks and entities</source>
+        <translation>Delete chunks and entities</translation>
     </message>
 </context>
 <context>
@@ -2768,6 +2820,30 @@
         <source>Marker color</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Import addon resources</source>
+        <translation>Import addon resources</translation>
+    </message>
+    <message>
+        <source>Addon packs (*.mcaddon *.mcpack *.zip)</source>
+        <translation>Addon packs (*.mcaddon *.mcpack *.zip)</translation>
+    </message>
+    <message>
+        <source>Addon resources</source>
+        <translation>Addon resources</translation>
+    </message>
+    <message>
+        <source>%1 imported packs</source>
+        <translation>%1 imported packs</translation>
+    </message>
+    <message>
+        <source>Loading addon resources…</source>
+        <translation>Loading addon resources…</translation>
+    </message>
+    <message>
+        <source>Limit 3D preview to 16 × 16 chunks</source>
+        <translation>Limit 3D preview to 16 × 16 chunks</translation>
+    </message>
 </context>
 <context>
     <name>SettingsViewModel</name>
@@ -3047,6 +3123,14 @@
     <message>
         <source>Inspect application events and diagnostics</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MCP server</source>
+        <translation>MCP server</translation>
+    </message>
+    <message>
+        <source>Open config folder</source>
+        <translation>Open config folder</translation>
     </message>
 </context>
 <context>
@@ -3704,6 +3788,10 @@ Continue?</translation>
         <source>Could not open %1: the world path is not available.</source>
         <translation>Could not open %1: the world path is not available.</translation>
     </message>
+    <message>
+        <source>World entities</source>
+        <translation>World entities</translation>
+    </message>
 </context>
 <context>
     <name>WorldSource</name>
@@ -3825,6 +3913,14 @@ Continue?</translation>
         <source>Saving world…</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>World entities</source>
+        <translation>World entities</translation>
+    </message>
+    <message>
+        <source>Go</source>
+        <translation>Go</translation>
+    </message>
 </context>
 <context>
     <name>io</name>
@@ -3857,6 +3953,204 @@ Continue?</translation>
     <message>
         <source>Could not save settings to %1.</source>
         <translation>Could not save settings to %1.</translation>
+    </message>
+</context>
+<context>
+    <name>McpPage</name>
+    <message>
+        <source>Connect an MCP client on this device to BedrockMap using Streamable HTTP.</source>
+        <translation>Connect an MCP client on this device to BedrockMap using Streamable HTTP.</translation>
+    </message>
+    <message>
+        <source>Enable MCP server</source>
+        <translation>Enable MCP server</translation>
+    </message>
+    <message>
+        <source>Allow MCP writes</source>
+        <translation>Allow MCP writes</translation>
+    </message>
+    <message>
+        <source>Write access lets the connected client edit, delete, export and save directly.</source>
+        <translation>Write access lets the connected client edit, delete, export and save directly.</translation>
+    </message>
+    <message>
+        <source>Copy endpoint</source>
+        <translation>Copy endpoint</translation>
+    </message>
+    <message>
+        <source>Copy Authorization header</source>
+        <translation>Copy Authorization header</translation>
+    </message>
+    <message>
+        <source>Require Bearer authorization</source>
+        <translation>Require Bearer authorization</translation>
+    </message>
+    <message>
+        <source>Custom Bearer token</source>
+        <translation>Custom Bearer token</translation>
+    </message>
+    <message>
+        <source>Save token</source>
+        <translation>Save token</translation>
+    </message>
+    <message>
+        <source>Use generated token</source>
+        <translation>Use generated token</translation>
+    </message>
+    <message>
+        <source>Custom token is set.</source>
+        <translation>Custom token is set.</translation>
+    </message>
+    <message>
+        <source>Custom token is set. Re-enter it to copy the authorization header.</source>
+        <translation>Custom token is set. Re-enter it to copy the authorization header.</translation>
+    </message>
+</context>
+<context>
+    <name>WorldEntityController</name>
+    <message>
+        <source>Overworld</source>
+        <translation>Overworld</translation>
+    </message>
+    <message>
+        <source>Nether</source>
+        <translation>Nether</translation>
+    </message>
+    <message>
+        <source>The End</source>
+        <translation>The End</translation>
+    </message>
+    <message>
+        <source>Dimension %1</source>
+        <translation>Dimension %1</translation>
+    </message>
+    <message>
+        <source>Cancelling scan…</source>
+        <translation>Cancelling scan…</translation>
+    </message>
+    <message>
+        <source>Could not scan world entities.</source>
+        <translation>Could not scan world entities.</translation>
+    </message>
+    <message>
+        <source>Could not scan world entities: %1</source>
+        <translation>Could not scan world entities: %1</translation>
+    </message>
+    <message>
+        <source>Finding legacy entities… %1 keys, %2 entities</source>
+        <translation>Finding legacy entities… %1 keys, %2 entities</translation>
+    </message>
+    <message>
+        <source>Grouping entities… %1 / %2</source>
+        <translation>Grouping entities… %1 / %2</translation>
+    </message>
+    <message>
+        <source>Preparing region summaries… %1 / %2 entities</source>
+        <translation>Preparing region summaries… %1 / %2 entities</translation>
+    </message>
+    <message>
+        <source>Reading entity index… %1 entries, %2 records checked, %3 entities</source>
+        <translation>Reading entity index… %1 entries, %2 records checked, %3 entities</translation>
+    </message>
+    <message>
+        <source>Reading legacy entities… %1 / %2 entries, %3 entities</source>
+        <translation>Reading legacy entities… %1 / %2 entries, %3 entities</translation>
+    </message>
+    <message>
+        <source>Reading pending entity edits… %1 entities</source>
+        <translation>Reading pending entity edits… %1 entities</translation>
+    </message>
+</context>
+<context>
+    <name>WorldEntityPage</name>
+    <message>
+        <source>World entities</source>
+        <translation>World entities</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>Each region is 16 × 16 blocks. Click a region to locate it on the map.</source>
+        <translation>Each region is 16 × 16 blocks. Click a region to locate it on the map.</translation>
+    </message>
+    <message>
+        <source>%1 entities in %2 regions</source>
+        <translation>%1 entities in %2 regions</translation>
+    </message>
+    <message>
+        <source>The world or addon resources changed. Refresh to update the list.</source>
+        <translation>The world or addon resources changed. Refresh to update the list.</translation>
+    </message>
+    <message>
+        <source>Skipped %1 unreadable or missing entity records.</source>
+        <translation>Skipped %1 unreadable or missing entity records.</translation>
+    </message>
+    <message>
+        <source>%1 entities</source>
+        <translation>%1 entities</translation>
+    </message>
+    <message>
+        <source>Entities</source>
+        <translation>Entities</translation>
+    </message>
+    <message>
+        <source>No entities found.</source>
+        <translation>No entities found.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Deleting…</source>
+        <translation>Deleting…</translation>
+    </message>
+    <message>
+        <source>Apply chunk editor changes before deleting entities.</source>
+        <translation>Apply chunk editor changes before deleting entities.</translation>
+    </message>
+    <message>
+        <source>Delete entities</source>
+        <translation>Delete entities</translation>
+    </message>
+    <message>
+        <source>Delete region entities</source>
+        <translation>Delete region entities</translation>
+    </message>
+    <message>
+        <source>Delete all %1 entities in this region?
+%2
+X %3…%4 · Z %5…%6
+Terrain and block entities are kept. Save the world to keep this change.</source>
+        <translation>Delete all %1 entities in this region?
+%2
+X %3…%4 · Z %5…%6
+Terrain and block entities are kept. Save the world to keep this change.</translation>
+    </message>
+    <message>
+        <source>Unable to start deletion. Refresh the entity list and try again.</source>
+        <translation>Unable to start deletion. Refresh the entity list and try again.</translation>
+    </message>
+</context>
+<context>
+    <name>McpServer</name>
+    <message>
+        <source>Could not save MCP authorization settings.</source>
+        <translation>Could not save MCP authorization settings.</translation>
+    </message>
+    <message>
+        <source>Could not start Android MCP keep-alive.</source>
+        <translation>Could not start Android MCP keep-alive.</translation>
+    </message>
+    <message>
+        <source>Use up to 512 characters allowed in a Bearer token, without spaces.</source>
+        <translation>Use up to 512 characters allowed in a Bearer token, without spaces.</translation>
     </message>
 </context>
 </TS>

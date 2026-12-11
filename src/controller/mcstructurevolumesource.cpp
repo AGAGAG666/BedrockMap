@@ -1,5 +1,8 @@
 #include "controller/mcstructurevolumesource.h"
 
+#include "base/resourcemanager.h"
+#include "controller/nbtdocumentcontroller.h"
+
 #include <QCoreApplication>
 #include <QUrl>
 #include <cmath>
@@ -43,7 +46,7 @@ namespace {
                         if (!entry || !entry->tag) continue;
                         if (!includeAir && bl::is_air_block_name(entry->name)) continue;
                         if (!includeStructureVoid && bl::is_structure_void_block_name(entry->name)) continue;
-                        if (bl::is_unknown_block_name(entry->name)) continue;
+                        if (entry->name == "minecraft:unknown") continue;
                         builder.set_block(layer, bl::block_pos{x, y, z} - bounds.min_pos, entry->tag);
                     }
                 }
@@ -83,11 +86,12 @@ namespace {
             error = QCoreApplication::translate("BlockVolumeController", "Invalid or unsupported mcstructure file.");
             return {};
         }
-        const auto data = std::span(reinterpret_cast<const byte_t*>(raw.constData()), static_cast<size_t>(raw.size()));
-        return std::make_shared<const bl::mcstructure>(bl::parse_mcstructure(data));
+        const auto* data = reinterpret_cast<const byte_t*>(raw.constData());
+        return std::make_shared<const bl::mcstructure>(bl::parse_mcstructure(data, static_cast<size_t>(raw.size())));
     }
 
-    std::shared_ptr<const bl::mcstructure> requestStructure(const BlockVolumeRequest& request, QString& error) {
+    std::shared_ptr<const bl::mcstructure> requestStructure(const BlockVolumeRequest& request, QString& error,
+                                                             std::shared_ptr<const bl::nbt::compound_tag>* document) {
         if (const auto* root = std::get_if<std::shared_ptr<const bl::nbt::compound_tag>>(&request)) {
             if (!*root) {
                 error = QCoreApplication::translate("BlockVolumeController", "Invalid or unsupported mcstructure file.");
@@ -102,7 +106,12 @@ namespace {
                 error = QCoreApplication::translate("BlockVolumeController", "Could not read the structure: %1").arg(read.error);
                 return {};
             }
-            return parseBytes(read.data, error);
+            auto structure = parseBytes(read.data, error);
+            if (structure && document) {
+                auto roots = parseNbtRoots(std::string_view(read.data.constData(), static_cast<size_t>(read.data.size())));
+                if (roots.ok() && !roots.roots.empty()) *document = std::move(roots.roots.front());
+            }
+            return structure;
         }
         error = QCoreApplication::translate("BlockVolumeController", "Invalid or unsupported mcstructure file.");
         return {};
@@ -111,15 +120,17 @@ namespace {
 
 BlockVolumeLoadResult McstructureVolumeSource::load(const BlockVolumeRequest& request,
                                                     const std::function<void(int)>& reportProgress) const {
-    return loadStructure(request, reportProgress);
+    return loadStructure(request, reportProgress, &resources_, std::holds_alternative<QUrl>(request));
 }
 
 BlockVolumeLoadResult McstructureVolumeSource::loadStructure(const BlockVolumeRequest& request,
-                                                             const std::function<void(int)>& reportProgress) {
+                                                             const std::function<void(int)>& reportProgress,
+                                                             const ResourceManager* resources, bool loadDocument) {
     BlockVolumeLoadResult result;
     try {
         reportProgress(5);
-        auto structure = requestStructure(request, result.error);
+        std::shared_ptr<const bl::nbt::compound_tag> document;
+        auto structure = requestStructure(request, result.error, loadDocument ? &document : nullptr);
         if (!structure) return result;
         reportProgress(30);
         if (structure->size_x() <= 0 || structure->size_y() <= 0 || structure->size_z() <= 0) {
@@ -128,7 +139,8 @@ BlockVolumeLoadResult McstructureVolumeSource::loadStructure(const BlockVolumeRe
         }
         reportProgress(45);
         const auto origin = structure->origin();
-        auto scene = VoxelSceneData::fromGrid(VoxelGrid::fromMcstructure(*structure), QVector3D(origin.x, origin.y, origin.z));
+        const auto snapshot = resources ? resources->snapshot() : nullptr;
+        auto scene = VoxelSceneData::fromGrid(VoxelGrid::fromMcstructure(*structure, snapshot.get()), QVector3D(origin.x, origin.y, origin.z));
         if (!scene) {
             result.error = QCoreApplication::translate("BlockVolumeController", "Invalid or unsupported mcstructure file.");
             return result;
@@ -136,6 +148,7 @@ BlockVolumeLoadResult McstructureVolumeSource::loadStructure(const BlockVolumeRe
         auto volume = std::make_shared<BlockVolume>();
         volume->scene = std::move(scene);
         volume->structure = std::move(structure);
+        volume->documentRoot = std::move(document);
         result.volume = std::move(volume);
         reportProgress(100);
     } catch (const std::exception& error) {
@@ -155,5 +168,5 @@ std::string McstructureVolumeSource::exportStructure(const BlockVolume& volume, 
     if (!bounds.is_valid()) return {};
     const auto exported = buildExportStructure(*structure, bounds, options.useNewFormat ? 2 : 1, options.includeEntities,
                                                options.includeAir, options.includeStructureVoid);
-    return exported->serialize();
+    return exported->to_raw();
 }

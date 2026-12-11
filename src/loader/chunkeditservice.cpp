@@ -75,6 +75,10 @@ ChunkEditResult ChunkEditService::putRawChunks(std::span<const bl::raw_chunk> ch
     return result;
 }
 
+bool ChunkEditService::clearChunkEntities(const bl::chunk_pos& pos) {
+    return canEdit() && storage_.clearChunkEntities(pos);
+}
+
 ChunkEditResult ChunkEditService::createVoidChunks(std::span<const bl::chunk_pos> chunks) {
     ChunkEditResult result;
     if (!canEdit()) {

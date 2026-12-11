@@ -1,5 +1,7 @@
 #include "controller/worldvolumesource.h"
 
+#include "base/resourcemanager.h"
+
 #include <QCoreApplication>
 #include <algorithm>
 #include <exception>
@@ -37,7 +39,9 @@ namespace {
         }
 
         int firstWorldY = 0;
-        auto grid = VoxelGrid::fromChunks(chunks, [&](int count) { reportProgress(35 + count * 30 / totalChunks); }, &firstWorldY);
+        const auto resources = loader->resources()->snapshot();
+        auto grid = VoxelGrid::fromChunks(chunks, [&](int count) { reportProgress(35 + count * 30 / totalChunks); }, &firstWorldY,
+                                          resources.get());
         ownedChunks.clear();
         chunks.clear();
         reportProgress(70);
@@ -51,7 +55,7 @@ namespace {
 
 BlockVolumeLoadResult WorldVolumeSource::load(const BlockVolumeRequest& request, const std::function<void(int)>& reportProgress) const {
     const auto* area = std::get_if<ChunkArea>(&request);
-    if (!area) return McstructureVolumeSource::loadStructure(request, reportProgress);
+    if (!area) return McstructureVolumeSource::loadStructure(request, reportProgress, loader_ ? loader_->resources() : nullptr);
 
     BlockVolumeLoadResult result;
     if (!loader_ || !loader_->isOpen() || !area->valid()) {

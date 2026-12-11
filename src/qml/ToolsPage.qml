@@ -63,9 +63,16 @@ Item {
                 onClicked: pageGroup.push("logs")
             }
             AppListRow {
+                cardStyle: true
+                visible: App.mcp.supported
+                label: qsTr("MCP server")
+                iconName: "settings"
+                onClicked: pageGroup.push("mcp")
+            }
+            AppListRow {
                 visible: Qt.platform.os !== "android" && Qt.platform.os !== "wasm"
                 cardStyle: true
-                label: qsTr("Open user data directory")
+                label: qsTr("Open config folder")
                 detail: qsTr("Open the application configuration and data directory")
                 iconName: "settings"
                 onClicked: App.openUserDataDirectory()
@@ -109,6 +116,10 @@ Item {
         id: logsComponent
         LogPage {}
     }
+    Component {
+        id: mcpComponent
+        McpPage {}
+    }
     PageGroup {
         id: pageGroup
         rootRoute: "root"
@@ -126,6 +137,11 @@ Item {
                 route: "shortcuts",
                 title: qsTr("Keyboard shortcuts"),
                 component: shortcutsComponent
+            },
+            {
+                route: "mcp",
+                title: qsTr("MCP server"),
+                component: mcpComponent
             },
             {
                 route: "logs",

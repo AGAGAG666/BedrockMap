@@ -117,6 +117,7 @@ Item {
 
         onUnselectRequested: canvas.clearMapSelection()
         onDeleteSelectionRequested: canvas.deleteSelectedChunks()
+        onDeleteSelectionEntitiesRequested: canvas.deleteSelectedChunkEntities()
         onDeleteOutsideSelectionRequested: canvas.deleteChunksOutsideSelection()
         onCreateVoidRequested: canvas.clearSelectedChunks()
         onSetBiomeRequested: canvas.openBiomePicker()
@@ -144,6 +145,17 @@ Item {
         onScreenshotRequested: canvas.openScreenshotDialog()
         onVoxelViewRequested: canvas.requestVoxelView()
         onChunkEditorRequested: canvas.requestChunkEditor()
+    }
+
+    Connections {
+        target: App
+        function onMapCaptureRequested(id, map) {
+            if (canvas.visible && canvas.controller === map)
+                canvas.grabToImage(function (result) {
+                    if (result)
+                        App.completeMapCapture(id, result.image)
+                })
+        }
     }
 
     Connections {
@@ -370,6 +382,12 @@ Item {
             return
         if (controller.deleteSelectionAsync())
             operationText = qsTr("Deleting selected chunks…")
+    }
+    function deleteSelectedChunkEntities() {
+        if (!controller || !controller.hasSelection || controller.operationRunning)
+            return
+        if (controller.deleteSelectionEntitiesAsync())
+            operationText = qsTr("Deleting selected chunk entities…")
     }
     function deleteChunksOutsideSelection() {
         if (!controller || !controller.hasSelection || controller.operationRunning ||

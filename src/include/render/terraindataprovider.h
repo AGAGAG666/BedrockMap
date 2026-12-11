@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QImage>
 #include <QObject>
+#include <QPointer>
 #include <QRegion>
 #include <QString>
 #include <QStringList>
@@ -26,6 +27,7 @@
 #include "render/terraintiles.h"
 
 class AsyncLevelLoader;
+class WorldEntityController;
 
 /// CPU-only worker used by the QML tile stream. It deliberately lives with the
 /// stream instead of forming another public rendering layer.
@@ -113,6 +115,7 @@ class TerrainDataProvider final : public QObject {
     [[nodiscard]] bool overviewEnabled() const;
     void setTimings(const std::shared_ptr<RenderTimings>& timings);
     void setLoader(AsyncLevelLoader* loader);
+    void setWorldEntities(WorldEntityController* entities);
     /// Visible sessions poll on demand. Hidden sessions keep their caches and
     /// view state, but stop sampling the loader and drop queued render work.
     void setActive(bool active);
@@ -144,7 +147,7 @@ class TerrainDataProvider final : public QObject {
     [[nodiscard]] int blocksPerTexel() const { return blocks_per_texel_; }
     /// Actors and consolidated actor markers inside a chunk-space window. The
     /// caller owns drawing; this only snapshots the already-cached region data.
-    [[nodiscard]] QVector<ActorSprite> actorSprites(const ChunkArea& area, int render_style, int max_sprites = 20000);
+    [[nodiscard]] QVector<ActorSprite> actorSprites(const ChunkArea& area, int render_style, int max_sprites = actor_sprite_limit);
     [[nodiscard]] QVector<OverlayRect> hsaRects(const ChunkArea& area);
     [[nodiscard]] QImage slimeChunkImage(const region_pos& pos);
     Q_INVOKABLE void clear();
@@ -169,6 +172,7 @@ class TerrainDataProvider final : public QObject {
    signals:
     void overviewReady(const QImage& image, const QRect& chunkWindow, int dimension);
     void metricsChanged();
+    void actorsChanged();
     /// One finished atlas tile for a region, already sampled at
     /// `blocks_per_texel`, so the render thread only has to upload it. The level
     /// travels with the tile: a re-sample for a new zoom level is handed over
@@ -246,6 +250,7 @@ class TerrainDataProvider final : public QObject {
     };
 
     AsyncLevelLoader* loader_{nullptr};
+    QPointer<WorldEntityController> world_entities_;
     std::shared_ptr<RenderTimings> timings_;
     QTimer poll_timer_;
     QTimer prefetch_timer_;

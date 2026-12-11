@@ -120,6 +120,7 @@ class NbtDocumentController : public QObject {
     /// Load a read-only root owned by another component. The document shares
     /// ownership and does not copy or delete the tag tree.
     void loadSharedMemory(std::shared_ptr<const bl::nbt::compound_tag> root, const QString& title = {});
+    void refreshPresentations();
     void setKeyResolver(NbtKeyResolver resolver);
     void setImportedRootInitializer(NbtImportedRootInitializer initializer);
     void setStoragePolicy(NbtStoragePolicy policy);

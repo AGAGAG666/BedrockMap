@@ -35,6 +35,7 @@ class BlockVolumeController final : public VoxelSceneController {
     /// A request made while loading replaces the running one.
     void load(BlockVolumeRequest request);
     void clearPreview();
+    void refreshResources();
     Q_INVOKABLE void openArea(int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ, int dimension);
     void openArea(const ChunkArea& area);
     Q_INVOKABLE bool importStructure(const QUrl& url);
@@ -104,6 +105,8 @@ class BlockVolumeController final : public VoxelSceneController {
     [[nodiscard]] std::optional<bl::block_box> selectionBounds(const QVector3D& minimum, const QVector3D& maximum) const;
     [[nodiscard]] static QUrl withDefaultSuffix(const QUrl& url, const QString& suffix);
 
+    void applyResourceRefresh();
+    bool resource_refresh_pending_{false};
     std::unique_ptr<BlockVolumeSource> source_;
     AppContext& context_;
     QFutureWatcher<std::function<void()>> watcher_;

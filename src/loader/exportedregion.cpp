@@ -21,7 +21,7 @@ std::vector<char> ExportedRegion::serialize() {
     size_t total = 6;  // magic(5) + version(1)
     total += 4;        // chunk count
     for (auto& chunk : chunks_) {
-        auto raw = chunk.serialize();
+        auto raw = chunk.to_raw();
         total += 4 + raw.size();  // size prefix + data
     }
 
@@ -37,7 +37,7 @@ std::vector<char> ExportedRegion::serialize() {
     p += 4;
 
     for (auto& chunk : chunks_) {
-        auto raw = chunk.serialize();
+        auto raw = chunk.to_raw();
         int32_t size = static_cast<int32_t>(raw.size());
         std::memcpy(p, &size, 4);
         p += 4;
@@ -76,7 +76,7 @@ ExportedRegion ExportedRegion::deserialize(const char* data, size_t size) {
 
         bl::raw_chunk chunk;
         std::vector<byte_t> raw(p, p + chunkSize);
-        if (!chunk.deserialize(raw)) return {};
+        if (!chunk.from_raw(raw)) return {};
         p += chunkSize;
 
         reg.chunks_.push_back(std::move(chunk));

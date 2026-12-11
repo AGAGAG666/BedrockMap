@@ -27,13 +27,14 @@ namespace {
         std::string raw;
         if (!level.load_raw("~local_player", raw)) return std::nullopt;
         bl::actor actor;
-        if (!actor.deserialize(reinterpret_cast<const byte_t*>(raw.data()), raw.size())) return std::nullopt;
+        if (!actor.load(reinterpret_cast<const byte_t*>(raw.data()), raw.size())) return std::nullopt;
         return actor.pos();
     }
 }  // namespace
 
 AsyncLevelLoader::AsyncLevelLoader(ResourceManager* resources)
-    : region_scheduler_(this, resources),
+    : resources_(resources),
+      region_scheduler_(this, resources),
       edit_service_(storage_, cache_manager_, chunk_coords_service_, loaded_, preload_all_chunk_coords_) {
     connect(&chunk_coords_service_, &ChunkCoordsService::preloadProgress, this, &AsyncLevelLoader::chunkCoordsPreloadProgress,
             Qt::QueuedConnection);
@@ -95,7 +96,7 @@ bool AsyncLevelLoader::open(const std::string& path, const std::string& xor_key,
         local_player_position_ = readLocalPlayerPosition(storage_.level());
         if (this->preload_all_chunk_coords_) {
             LOG_F(INFO, "Start loading all chunk cooords");
-            chunk_coords_service_.start(storage_.level(), {}, chunk_overview_enabled_);
+            chunk_coords_service_.start(storage_.level(), {}, chunk_overview_enabled_, resources_);
         }
     }
     return this->loaded_;
@@ -146,6 +147,19 @@ bool AsyncLevelLoader::putRawChunks(std::span<const bl::raw_chunk> chunks) {
     return result.success;
 }
 
+bool AsyncLevelLoader::clearChunkEntities(const bl::chunk_pos& p) {
+    if (!edit_service_.clearChunkEntities(p)) return false;
+    emit dirtyChanged();
+    return true;
+}
+
+WorldEntityDeleteResult AsyncLevelLoader::deleteRegionEntities(const std::vector<WorldEntityTarget>& targets, const bl::chunk_pos& region) {
+    if (!loaded_.load()) return {WorldEntityDeleteResult::Error::WorldClosed, region, {}};
+    auto result = storage_.deleteRegionEntities(targets, region);
+    if (result.success()) emit dirtyChanged();
+    return result;
+}
+
 bl::raw_chunk AsyncLevelLoader::makeVoidRawChunk(const bl::chunk_pos& p) const { return edit_service_.makeVoidRawChunk(p); }
 
 void AsyncLevelLoader::setRenderViewport(const region_pos& minRegion, const region_pos& maxRegion) {
@@ -159,6 +173,16 @@ void AsyncLevelLoader::reloadFilteredRegions() {
     if (!loaded_.load(std::memory_order_acquire)) return;
     cache_manager_.clear();
     region_scheduler_.reset();
+}
+
+void AsyncLevelLoader::refreshResources() {
+    if (!loaded_.load(std::memory_order_acquire)) return;
+    reloadFilteredRegions();
+    if (preload_all_chunk_coords_) {
+        const auto pending = storage_.pendingChunkPositions();
+        chunk_coords_service_.start(storage_.level(), [this, pending] { storage_.replayChunkIndex(chunk_coords_service_, pending); },
+                                    chunk_overview_enabled_, resources_);
+    }
 }
 
 void AsyncLevelLoader::setRenderActive(bool active) {

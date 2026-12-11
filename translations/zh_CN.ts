@@ -264,6 +264,18 @@
         <source>Could not open the containing folder.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Addon resources</source>
+        <translation>Addon 资源</translation>
+    </message>
+    <message>
+        <source>Could not load addon resources.</source>
+        <translation>无法加载附加包资源。</translation>
+    </message>
+    <message>
+        <source>Loaded %1 addon packs.</source>
+        <translation>已加载 %1 个附加包。</translation>
+    </message>
 </context>
 <context>
     <name>AppDirtyIndicator</name>
@@ -506,6 +518,14 @@
     <message>
         <source>The chunk could not be written to the world.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not export GLB.</source>
+        <translation>无法导出 GLB。</translation>
+    </message>
+    <message>
+        <source>Could not generate the structure data.</source>
+        <translation>无法生成结构数据。</translation>
     </message>
 </context>
 <context>
@@ -1051,6 +1071,14 @@
         <source>Could not save logs: %1</source>
         <translation>无法保存日志：%1</translation>
     </message>
+    <message>
+        <source>Choose a different file from the source log.</source>
+        <translation>请选择与源日志不同的文件。</translation>
+    </message>
+    <message>
+        <source>The selected log file is not available.</source>
+        <translation>所选日志文件不可用。</translation>
+    </message>
 </context>
 <context>
     <name>LogPage</name>
@@ -1133,6 +1161,18 @@
     <message>
         <source>%1 displayed / %2 retained | %3 older entries omitted</source>
         <translation>显示 %1 条 / 保留 %2 条 | 已省略 %3 条较早日志</translation>
+    </message>
+    <message>
+        <source>No historical logs</source>
+        <translation>没有历史日志</translation>
+    </message>
+    <message>
+        <source>History</source>
+        <translation>历史</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
     </message>
 </context>
 <context>
@@ -1279,6 +1319,10 @@
         <source>Loading region…</source>
         <translation>正在读取区域……</translation>
     </message>
+    <message>
+        <source>Deleting selected chunk entities…</source>
+        <translation>正在删除所选区块内的实体……</translation>
+    </message>
 </context>
 <context>
     <name>MapContextMenu</name>
@@ -1357,6 +1401,14 @@
     <message>
         <source>Open chunk editor</source>
         <translation type="unfinished">打开区块编辑器</translation>
+    </message>
+    <message>
+        <source>Delete entities only</source>
+        <translation>仅删除实体</translation>
+    </message>
+    <message>
+        <source>Delete chunks and entities</source>
+        <translation>删除区块及实体</translation>
     </message>
 </context>
 <context>
@@ -2768,6 +2820,30 @@
         <source>Marker color</source>
         <translation>标记颜色</translation>
     </message>
+    <message>
+        <source>Import addon resources</source>
+        <translation>导入 Addon 资源</translation>
+    </message>
+    <message>
+        <source>Addon packs (*.mcaddon *.mcpack *.zip)</source>
+        <translation>Addon 包 (*.mcaddon *.mcpack *.zip)</translation>
+    </message>
+    <message>
+        <source>Addon resources</source>
+        <translation>Addon 资源</translation>
+    </message>
+    <message>
+        <source>%1 imported packs</source>
+        <translation>已导入 %1 个包</translation>
+    </message>
+    <message>
+        <source>Loading addon resources…</source>
+        <translation>正在加载 Addon 资源……</translation>
+    </message>
+    <message>
+        <source>Limit 3D preview to 16 × 16 chunks</source>
+        <translation>限制 3D 预览为 16×16 区块</translation>
+    </message>
 </context>
 <context>
     <name>SettingsViewModel</name>
@@ -3047,6 +3123,14 @@
     <message>
         <source>Inspect application events and diagnostics</source>
         <translation>查看应用事件和诊断信息</translation>
+    </message>
+    <message>
+        <source>MCP server</source>
+        <translation>MCP 服务</translation>
+    </message>
+    <message>
+        <source>Open config folder</source>
+        <translation>打开配置文件夹</translation>
     </message>
 </context>
 <context>
@@ -3704,6 +3788,10 @@ Continue?</source>
         <source>Could not open %1: the world path is not available.</source>
         <translation>无法打开 %1：世界路径不可用。</translation>
     </message>
+    <message>
+        <source>World entities</source>
+        <translation>世界实体</translation>
+    </message>
 </context>
 <context>
     <name>WorldSource</name>
@@ -3825,6 +3913,14 @@ Continue?</source>
         <source>Saving world…</source>
         <translation>正在保存世界……</translation>
     </message>
+    <message>
+        <source>World entities</source>
+        <translation>世界实体</translation>
+    </message>
+    <message>
+        <source>Go</source>
+        <translation>跳转</translation>
+    </message>
 </context>
 <context>
     <name>io</name>
@@ -3857,6 +3953,204 @@ Continue?</source>
     <message>
         <source>Could not save settings to %1.</source>
         <translation>无法将设置保存到 %1。</translation>
+    </message>
+</context>
+<context>
+    <name>McpPage</name>
+    <message>
+        <source>Connect an MCP client on this device to BedrockMap using Streamable HTTP.</source>
+        <translation>通过 Streamable HTTP，将同一设备上的 MCP 客户端连接到 BedrockMap。</translation>
+    </message>
+    <message>
+        <source>Enable MCP server</source>
+        <translation>启用 MCP 服务</translation>
+    </message>
+    <message>
+        <source>Allow MCP writes</source>
+        <translation>允许 MCP 写入</translation>
+    </message>
+    <message>
+        <source>Write access lets the connected client edit, delete, export and save directly.</source>
+        <translation>开启写权限后，客户端可直接编辑、删除、导出和保存。</translation>
+    </message>
+    <message>
+        <source>Copy endpoint</source>
+        <translation>复制服务地址</translation>
+    </message>
+    <message>
+        <source>Copy Authorization header</source>
+        <translation>复制 Authorization 请求头</translation>
+    </message>
+    <message>
+        <source>Require Bearer authorization</source>
+        <translation>要求 Bearer 鉴权</translation>
+    </message>
+    <message>
+        <source>Custom Bearer token</source>
+        <translation>自定义 Bearer token</translation>
+    </message>
+    <message>
+        <source>Save token</source>
+        <translation>保存 token</translation>
+    </message>
+    <message>
+        <source>Use generated token</source>
+        <translation>改用自动生成的 token</translation>
+    </message>
+    <message>
+        <source>Custom token is set.</source>
+        <translation>已设置自定义 token。</translation>
+    </message>
+    <message>
+        <source>Custom token is set. Re-enter it to copy the authorization header.</source>
+        <translation>已设置自定义 token。如需复制 Authorization 请求头，请重新输入。</translation>
+    </message>
+</context>
+<context>
+    <name>WorldEntityController</name>
+    <message>
+        <source>Overworld</source>
+        <translation>主世界</translation>
+    </message>
+    <message>
+        <source>Nether</source>
+        <translation>下界</translation>
+    </message>
+    <message>
+        <source>The End</source>
+        <translation>末地</translation>
+    </message>
+    <message>
+        <source>Dimension %1</source>
+        <translation>维度 %1</translation>
+    </message>
+    <message>
+        <source>Cancelling scan…</source>
+        <translation>正在取消扫描…</translation>
+    </message>
+    <message>
+        <source>Could not scan world entities.</source>
+        <translation>无法扫描世界实体。</translation>
+    </message>
+    <message>
+        <source>Could not scan world entities: %1</source>
+        <translation>无法扫描世界实体：%1</translation>
+    </message>
+    <message>
+        <source>Finding legacy entities… %1 keys, %2 entities</source>
+        <translation>正在查找旧版实体… %1 个键，%2 个实体</translation>
+    </message>
+    <message>
+        <source>Grouping entities… %1 / %2</source>
+        <translation>正在对实体分组… %1 / %2</translation>
+    </message>
+    <message>
+        <source>Preparing region summaries… %1 / %2 entities</source>
+        <translation>正在汇总各区域的实体… %1 / %2 个</translation>
+    </message>
+    <message>
+        <source>Reading entity index… %1 entries, %2 records checked, %3 entities</source>
+        <translation>正在读取实体索引… %1 项，已检查 %2 条记录，找到 %3 个实体</translation>
+    </message>
+    <message>
+        <source>Reading legacy entities… %1 / %2 entries, %3 entities</source>
+        <translation>正在读取旧版实体… %1 / %2 项，找到 %3 个实体</translation>
+    </message>
+    <message>
+        <source>Reading pending entity edits… %1 entities</source>
+        <translation>正在读取待保存的实体编辑… %1 个实体</translation>
+    </message>
+</context>
+<context>
+    <name>WorldEntityPage</name>
+    <message>
+        <source>World entities</source>
+        <translation>世界实体</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>刷新</translation>
+    </message>
+    <message>
+        <source>Each region is 16 × 16 blocks. Click a region to locate it on the map.</source>
+        <translation>每个区域为 16×16 格。点击区域可在地图上定位。</translation>
+    </message>
+    <message>
+        <source>%1 entities in %2 regions</source>
+        <translation>共 %1 个实体，分布在 %2 个区域</translation>
+    </message>
+    <message>
+        <source>The world or addon resources changed. Refresh to update the list.</source>
+        <translation>世界或 Addon 资源已变更，请刷新列表。</translation>
+    </message>
+    <message>
+        <source>Skipped %1 unreadable or missing entity records.</source>
+        <translation>已跳过 %1 条无法读取或缺失的实体记录。</translation>
+    </message>
+    <message>
+        <source>%1 entities</source>
+        <translation>%1 个实体</translation>
+    </message>
+    <message>
+        <source>Entities</source>
+        <translation>实体</translation>
+    </message>
+    <message>
+        <source>No entities found.</source>
+        <translation>未发现实体。</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Deleting…</source>
+        <translation>正在删除……</translation>
+    </message>
+    <message>
+        <source>Apply chunk editor changes before deleting entities.</source>
+        <translation>请先保存区块编辑器中的修改，再删除实体。</translation>
+    </message>
+    <message>
+        <source>Delete entities</source>
+        <translation>删除实体</translation>
+    </message>
+    <message>
+        <source>Delete region entities</source>
+        <translation>删除区域内的实体</translation>
+    </message>
+    <message>
+        <source>Delete all %1 entities in this region?
+%2
+X %3…%4 · Z %5…%6
+Terrain and block entities are kept. Save the world to keep this change.</source>
+        <translation>删除该区域内的全部 %1 个实体？
+%2
+X %3…%4 · Z %5…%6
+保留地形和方块实体，删除后请保存世界。</translation>
+    </message>
+    <message>
+        <source>Unable to start deletion. Refresh the entity list and try again.</source>
+        <translation>无法开始删除，请刷新实体列表后重试。</translation>
+    </message>
+</context>
+<context>
+    <name>McpServer</name>
+    <message>
+        <source>Could not save MCP authorization settings.</source>
+        <translation>无法保存 MCP 授权设置。</translation>
+    </message>
+    <message>
+        <source>Could not start Android MCP keep-alive.</source>
+        <translation>无法启动 Android MCP 保活服务。</translation>
+    </message>
+    <message>
+        <source>Use up to 512 characters allowed in a Bearer token, without spaces.</source>
+        <translation>请使用 Bearer 令牌允许的字符，最多 512 个字符，不含空格。</translation>
     </message>
 </context>
 </TS>

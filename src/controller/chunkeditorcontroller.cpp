@@ -3,6 +3,7 @@
 #include <QClipboard>
 #include <QCryptographicHash>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QUrl>
 #include <QtConcurrent>
@@ -17,11 +18,13 @@
 #include <vector>
 
 #include "actor.h"
+#include "base/resourcemanager.h"
 #include "bedrock_key.h"
 #include "chunk.h"
 #include "color.h"
 #include "io/documentio.h"
 #include "loader/asynclevelloader.h"
+#include "loader/blockvolumeoperator.h"
 #include "loguru/loguru.hpp"
 #include "nbt.h"
 #include "palette.h"
@@ -84,11 +87,12 @@ namespace {
                                             : QStringLiteral("qrc:/bedrockmap/icons/what.png");
     }
 
-    NbtItemPresentation entityPresentation(const bl::nbt::compound_tag* root, int index) {
-        const QString identifier = normalizedNbtName(stringTagValue(root, {"identifier", "ActorIdentifier"}));
-        const QString label = identifier.isEmpty() ? QString::number(index) : identifier;
-        const QString icon = identifier.isEmpty() ? QStringLiteral("qrc:/bedrockmap/icons/what.png") : nbtIcon("entity", identifier);
-        return {label, icon};
+    NbtItemPresentation entityPresentation(const bl::nbt::compound_tag* root, int index, const ResourceManager* resources) {
+        const QString identifier = stringTagValue(root, {"identifier", "ActorIdentifier"});
+        if (identifier.isEmpty()) return {QString::number(index), QStringLiteral("qrc:/bedrockmap/icons/what.png")};
+        const QString customName = stringTagValue(root, {"CustomName", "custom_name"});
+        if (resources) return {resources->actorLabel(identifier, customName), resources->actorIconUrl(identifier)};
+        return {identifier, nbtIcon("entity", normalizedNbtName(identifier))};
     }
 
     NbtItemPresentation blockEntityPresentation(const bl::nbt::compound_tag* root, int index) {
@@ -153,9 +157,10 @@ namespace {
     /// Fill the terrain snapshot and build the voxel scene in one pass, so each
     /// block's color and biome blend are computed once.
     std::shared_ptr<VoxelSceneData> buildVoxelScene(const bl::raw_chunk& raw, const std::function<void(int)>& reportProgress,
-                                                    ChunkTerrainSnapshot& terrain) {
+                                                    ChunkTerrainSnapshot& terrain, const ResourceManager* resources) {
+        const auto snapshot = resources->snapshot();
         auto chunk = std::make_unique<bl::chunk>(raw.pos());
-        if (!chunk->deserialize(raw, bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Others)) return {};
+        if (!chunk->load_from_raw_chunk(raw, bl::chunk_load_policy::Terrain | bl::chunk_load_policy::Others)) return {};
         const auto [worldMinY, worldMaxY] = raw.get_y_range();
         const int layerCount = std::max(0, worldMaxY - worldMinY + 1);
         if (layerCount == 0) return {};
@@ -179,15 +184,17 @@ namespace {
                         auto* rawBlock = chunk->get_block_raw(x, worldY, z, blockLayer);
                         if (!rawBlock) break;
                         const auto blockInfo = chunk->get_block_with_color(x, worldY, z, blockLayer);
+                        const auto addonColor = snapshot->addonBlockColor(blockInfo.name);
                         const auto blended = bl::blend_color_with_biome(blockInfo.name, blockInfo.color, biome);
-                        const bool visibleBlock = !bl::is_air_block_name(blockInfo.name) && !bl::is_unknown_block_name(blockInfo.name);
+                        const bool visibleBlock = addonColor || (!bl::is_air_block_name(blockInfo.name) && blockInfo.name != "minecraft:unknown");
+                        const QRgb color = addonColor ? addonColor->rgba() : qRgba(blended.r, blended.g, blended.b, blended.a);
                         cell.blocks.push_back(ChunkTerrainBlockSnapshot{
                             QString::fromStdString(blockInfo.name),
                             QString::fromStdString(rawBlock->to_readable_string()),
-                            visibleBlock ? toQColor(blended) : QColor(0, 0, 0, 0),
+                            visibleBlock ? QColor::fromRgba(color) : QColor(0, 0, 0, 0),
                         });
                         // The 3D preview shows the primary block layer only.
-                        if (blockLayer == 0 && visibleBlock) grid.set(x, y, z, qRgba(blended.r, blended.g, blended.b, blended.a));
+                        if (blockLayer == 0 && visibleBlock) grid.set(x, y, z, color);
                     }
                 }
             }
@@ -245,7 +252,7 @@ namespace {
                     appendStatistic(*snapshot->statistics, QStringLiteral("SubChunk[%1 ~ %2]").arg(y * 16).arg((y + 1) * 16 - 1), data);
             }
             bl::hardcoded_spawn_area_list hsa_list;
-            if (hsa_list.deserialize(raw->get_normal_key(bl::chunk_key::HardCodedSpawnAreas))) {
+            if (hsa_list.from_raw(raw->get_normal_key(bl::chunk_key::HardCodedSpawnAreas))) {
                 snapshot->hsaAreas.reserve(hsa_list.size());
                 for (const auto& area : hsa_list) {
                     if (!supportedHsaType(area.type)) continue;
@@ -268,7 +275,7 @@ namespace {
                 appendStatistic(*snapshot->statistics, QStringLiteral("Entity[%1]").arg(hexKey), data);
             }
             snapshot->terrain = std::make_shared<ChunkTerrainSnapshot>();
-            snapshot->voxelScene = buildVoxelScene(*raw, reportProgress, *snapshot->terrain);
+            snapshot->voxelScene = buildVoxelScene(*raw, reportProgress, *snapshot->terrain, loader->resources());
             snapshot->ok = true;
         } catch (const std::exception& error) {
             snapshot->error = QString::fromUtf8(error.what());
@@ -294,6 +301,7 @@ ChunkEditorController::ChunkEditorController(QObject* parent) : VoxelSceneContro
     block_entities_document_.setParent(this);
     pending_ticks_document_.setParent(this);
     connect(&watcher_, &QFutureWatcher<std::shared_ptr<ChunkNbtSnapshot>>::finished, this, &ChunkEditorController::finishLoad);
+    connect(&export_watcher_, &QFutureWatcher<QString>::finished, this, [this] { emit exportFinished(export_watcher_.result()); });
     connect(&entities_document_, &NbtDocumentController::dirtyChanged, this, &ChunkEditorController::dirtyChanged);
     connect(&block_entities_document_, &NbtDocumentController::dirtyChanged, this, &ChunkEditorController::dirtyChanged);
     connect(&pending_ticks_document_, &NbtDocumentController::dirtyChanged, this, &ChunkEditorController::dirtyChanged);
@@ -307,13 +315,59 @@ void ChunkEditorController::setClipboard(BinaryClipboard* clipboard) {
 
 ChunkEditorController::~ChunkEditorController() {
     if (watcher_.isRunning()) watcher_.waitForFinished();
+    export_watcher_.waitForFinished();
 }
 
 void ChunkEditorController::setLoader(AsyncLevelLoader* loader) {
     if (loader_ == loader) return;
     if (watcher_.isRunning()) watcher_.waitForFinished();
+    export_watcher_.waitForFinished();
     clear();
     loader_ = loader;
+}
+
+bool ChunkEditorController::exportSelection(const QUrl& url, const QVector3D& minimum, const QVector3D& maximum, bool glb,
+                                            bool includeEntities, bool newFormat) {
+    const auto scene = voxelScene();
+    if (!scene || !loader_ || loading() || exporting()) return false;
+    for (int axis = 0; axis < 3; ++axis)
+        if (minimum[axis] < 0 || maximum[axis] > scene->modelSize[axis] || minimum[axis] >= maximum[axis]) return false;
+    const bl::block_box bounds{{qRound(minimum.x()), qRound(minimum.y()), qRound(minimum.z())},
+                               {qRound(maximum.x()), qRound(maximum.y()), qRound(maximum.z())}};
+    QUrl output = url;
+    if (url.isLocalFile() && QFileInfo(url.toLocalFile()).suffix().isEmpty())
+        output = QUrl::fromLocalFile(url.toLocalFile() + (glb ? QStringLiteral(".glb") : QStringLiteral(".mcstructure")));
+
+    export_watcher_.setFuture(QtConcurrent::run([scene, bounds, output, glb, includeEntities, newFormat, loader = loader_, dim = dimension_] {
+        try {
+            if (glb) {
+                QString error;
+                if (VoxelMeshBuffers::fromGrid(scene->voxels, bounds).exportGlb(output, false, &error)) return QString{};
+                return error.isEmpty() ? tr("Could not export GLB.") : error;
+            }
+            const auto origin = scene->origin;
+            const auto worldBounds = bounds.translated({qRound(origin.x()), qRound(origin.y()), qRound(origin.z())});
+            const auto bytes = BlockVolumeOperator::exportWorldMcstructureData(*loader, dim, worldBounds, newFormat ? 2 : 1, includeEntities);
+            if (bytes.empty()) return tr("Could not generate the structure data.");
+            return io::DocumentIo::writeStream(output, [&bytes](QIODevice& file) {
+                return file.write(bytes.data(), static_cast<qint64>(bytes.size())) == static_cast<qint64>(bytes.size())
+                           ? QString{} : file.errorString();
+            });
+        } catch (const std::exception& error) {
+            return QString::fromUtf8(error.what());
+        }
+    }));
+    return true;
+}
+
+void ChunkEditorController::refreshResources() {
+    entities_document_.refreshPresentations();
+    if (loading()) {
+        resource_refresh_pending_ = true;
+        return;
+    }
+    resource_refresh_pending_ = false;
+    if (has_chunk_ && !dirty()) openChunk(chunk_x_, chunk_z_, dimension_);
 }
 
 void ChunkEditorController::openChunk(int chunkX, int chunkZ, int dimension) {
@@ -618,7 +672,7 @@ bool ChunkEditorController::saveToCache() {
                 bl::block_pos{area.maxX, area.maxY, area.maxZ},
             });
         }
-        const std::string hsa_payload = hsa_areas_.empty() ? std::string{} : list.serialize();
+        const std::string hsa_payload = hsa_areas_.empty() ? std::string{} : list.to_raw();
         raw->set_normal(bl::chunk_key::HardCodedSpawnAreas, hsa_payload);
     }
     if (pending_ticks_document_.dirty()) raw->set_normal(bl::chunk_key::PendingTicks, documentPayload(pending_ticks_document_));
@@ -631,7 +685,7 @@ bool ChunkEditorController::saveToCache() {
         for (int index = 0; index < entities_document_.rootCount(); ++index) {
             auto root = entities_document_.itemCopy(index);
             auto entity = std::make_unique<bl::actor>();
-            if (!root || !entity->deserialize(root.get())) {
+            if (!root || !entity->load_from_nbt(root.get())) {
                 error_message_ = tr("An entity could not be written to the chunk.");
                 emit statusChanged();
                 return false;
@@ -691,7 +745,9 @@ void ChunkEditorController::finishLoad() {
 
     entities_document_.loadMemory(
         cloneRoots(snapshot->entities), {}, tr("Entities"),
-        [](const bl::nbt::compound_tag* root, int index, const QString&) { return entityPresentation(root, index); });
+        [resources = loader_ ? loader_->resources() : nullptr](const bl::nbt::compound_tag* root, int index, const QString&) {
+            return entityPresentation(root, index, resources);
+        });
     block_entities_document_.loadMemory(
         cloneRoots(snapshot->blockEntities), {}, tr("Block entities"),
         [](const bl::nbt::compound_tag* root, int index, const QString&) { return blockEntityPresentation(root, index); });
@@ -719,6 +775,7 @@ void ChunkEditorController::finishLoad() {
           static_cast<unsigned long long>(snapshot->entities.size()), static_cast<unsigned long long>(snapshot->blockEntities.size()),
           static_cast<unsigned long long>(snapshot->pendingTicks.size()), terrain_min_y, terrain_max_y,
           static_cast<unsigned long long>(terrain_layers), snapshot->voxelScene != nullptr, model_size.x(), model_size.y(), model_size.z());
+    if (resource_refresh_pending_) refreshResources();
 }
 
 void ChunkEditorController::setLoading(bool loading) {

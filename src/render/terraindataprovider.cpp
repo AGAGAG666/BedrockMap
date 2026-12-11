@@ -11,6 +11,7 @@
 #include <tuple>
 
 #include "base/platform.h"
+#include "controller/worldentitycontroller.h"
 #include "loader/asynclevelloader.h"
 #include "render/terraintiles.h"
 
@@ -178,6 +179,7 @@ void TerrainDataProvider::setLoader(AsyncLevelLoader* loader) {
         disconnect(loader_, nullptr, this, nullptr);
     }
     loader_ = loader;
+    emit actorsChanged();
     snapshot_cache_.clear();
     resetDelivery();
     if (!loader_) {
@@ -211,6 +213,14 @@ void TerrainDataProvider::setLoader(AsyncLevelLoader* loader) {
         },
         Qt::QueuedConnection);
     schedulePoll();
+}
+
+void TerrainDataProvider::setWorldEntities(WorldEntityController* entities) {
+    if (world_entities_ == entities) return;
+    if (world_entities_) disconnect(world_entities_, nullptr, this, nullptr);
+    world_entities_ = entities;
+    if (world_entities_) connect(world_entities_, &WorldEntityController::stateChanged, this, &TerrainDataProvider::actorsChanged);
+    emit actorsChanged();
 }
 
 void TerrainDataProvider::setTimings(const std::shared_ptr<RenderTimings>& timings) {
@@ -364,6 +374,7 @@ void TerrainDataProvider::redeliver() {
 
 void TerrainDataProvider::reload() {
     if (!loader_) return;
+    emit actorsChanged();
     snapshot_cache_.clear();
     resetDelivery();
     requestCatchUp();
@@ -441,27 +452,32 @@ void TerrainDataProvider::processPrefetchChunk() {
 QVector<ActorSprite> TerrainDataProvider::actorSprites(const ChunkArea& area, int render_style, int max_sprites) {
     QVector<ActorSprite> result;
     if (!active_ || !loader_ || !loader_->isOpen() || !area.valid() || max_sprites <= 0) return result;
+    if (world_entities_ && world_entities_->loaded() && !world_entities_->stale())
+        return world_entities_->actorSprites(area.minChunkX, area.minChunkZ, area.maxChunkX, area.maxChunkZ, area.dimension,
+                                            render_style, max_sprites);
+
     const int region_x0 = floorDiv(area.minChunkX, constant::RW) * constant::RW;
     const int region_z0 = floorDiv(area.minChunkZ, constant::RW) * constant::RW;
     const int region_x1 = floorDiv(area.maxChunkX, constant::RW) * constant::RW;
     const int region_z1 = floorDiv(area.maxChunkZ, constant::RW) * constant::RW;
     for (int z = region_z0; z <= region_z1; z += constant::RW) {
         for (int x = region_x0; x <= region_x1; x += constant::RW) {
-            const region_pos pos{x, z, area.dimension};
+            const auto region = loader_->regionLease({x, z, area.dimension});
+            if (!region || !region->valid) continue;
             if (render_style == 0) {
-                for (const auto& [icon, positions] : loader_->getActorList(pos)) {
+                for (const auto& [icon, positions] : region->actors_) {
                     if (!icon) continue;
                     for (const auto& actor : positions) {
-                        result.append(ActorSprite{icon, actor.x, actor.z, 1.0f});
+                        result.append(ActorSprite{icon, actor.x, actor.z, 1.0f, region->resourceSnapshot});
                         if (result.size() >= max_sprites) return result;
                     }
                 }
             } else {
-                for (const auto& [chunk, icons] : loader_->getActorCountList(pos)) {
+                for (const auto& [chunk, icons] : region->actors_counts_) {
                     Q_UNUSED(chunk);
                     for (const auto& [icon, info] : icons) {
                         if (!icon || info.count <= 0) continue;
-                        result.append(ActorSprite{icon, info.pos.x, info.pos.z, static_cast<float>(std::log2(info.count + 1))});
+                        result.append(ActorSprite{icon, info.pos.x, info.pos.z, static_cast<float>(std::log2(info.count + 1)), region->resourceSnapshot});
                         if (result.size() >= max_sprites) return result;
                     }
                 }

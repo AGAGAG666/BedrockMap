@@ -2,8 +2,12 @@
 
 #include <QFileInfo>
 #include <QtConcurrent>
+#include <QDebug>
+#include <algorithm>
 
 #include "base/appcontext.h"
+#include "base/addonresources.h"
+#include "base/resourcemanager.h"
 #include "base/config.h"
 #include "base/platform.h"
 #include "controller/worldvolumesource.h"
@@ -17,14 +21,38 @@ WorldSession::WorldSession(QString path, QString title, AppContext& context, QOb
     : WorkspaceSession(QStringLiteral("world"), io::DocumentIo::canonicalLocalPath(path),
                        title.isEmpty() ? QStringLiteral("World workspace") : std::move(title), parent),
       context_(context),
+      world_resources_(std::make_unique<ResourceManager>(&context.resources())),
       map_view_state_(this),
       map_controller_(map_view_state_, context, this),
       chunk_editor_(this),
       voxel_view_(std::make_unique<WorldVolumeSource>(), context, this),
-      global_data_(context, this) {
+      global_data_(context, this),
+      world_entities_(this) {
     chunk_editor_.setClipboard(&context.binaryClipboard());
     connect(&open_watcher_, &QFutureWatcher<OpenError>::finished, this, &WorldSession::onOpenFinished);
-    connect(&save_watcher_, &QFutureWatcher<bool>::finished, this, &WorldSession::onSaveFinished);
+    connect(this, &WorldSession::canSaveChanged, this, &WorldSession::entityRegionDeletionChanged);
+    connect(&world_entities_, &WorldEntityController::stateChanged, this, &WorldSession::entityRegionDeletionChanged);
+    connect(&map_controller_, &MapController::operationChanged, this, &WorldSession::entityRegionDeletionChanged);
+    connect(&chunk_editor_, &ChunkEditorController::dirtyChanged, this, &WorldSession::entityRegionDeletionChanged);
+    connect(&chunk_editor_, &ChunkEditorController::loadingChanged, this, &WorldSession::entityRegionDeletionChanged);
+    connect(&map_controller_, &MapController::operationFinished, this, [this] {
+        if (closing_ || deleting_entity_region_ < 0) return;
+        const int row = deleting_entity_region_;
+        deleting_entity_region_ = -1;
+        world_entities_.removeDeletedRegion(row, entity_delete_revision_);
+        emit entityRegionDeletionChanged();
+        emit canSaveChanged();
+    });
+    connect(&map_controller_, &MapController::operationFailed, this, [this](const QString& error) {
+        if (closing_ || deleting_entity_region_ < 0) return;
+        deleting_entity_region_ = -1;
+        world_entities_.invalidate();
+        world_entities_.setError(error);
+        refreshDirty();
+        emit entityRegionDeletionChanged();
+        emit canSaveChanged();
+    });
+    connect(&save_watcher_, &QFutureWatcher<CommitResult>::finished, this, &WorldSession::onSaveFinished);
     connect(&global_data_, &GlobalDataController::dirtyChanged, this, &WorldSession::refreshDirty);
     connect(&global_data_, &GlobalDataController::sectionsChanged, this, &WorldSession::titleBarActionsChanged);
     connect(&chunk_editor_, &ChunkEditorController::dirtyChanged, this, &WorldSession::refreshDirty);
@@ -36,6 +64,7 @@ WorldSession::WorldSession(QString path, QString title, AppContext& context, QOb
     connect(this, &WorkspaceSession::savingChanged, this, [this] { map_controller_.setEditingBlocked(closing_ || saving()); });
     connect(&map_controller_, &MapController::mapDataChanged, this, [this](const QRegion& region, int dimension) {
         if (terrain_data_) terrain_data_->invalidateRegions(region, dimension);
+        if (deleting_entity_region_ < 0) world_entities_.invalidate();
     });
     connect(&map_controller_, &MapController::mapFilterChanged, this, [this] {
         if (terrain_data_) terrain_data_->reload();
@@ -52,6 +81,41 @@ WorldSession::WorldSession(QString path, QString title, AppContext& context, QOb
 }
 
 WorldSession::~WorldSession() { close(); }
+
+bool WorldSession::canDeleteEntityRegion() const {
+    return !closing_ && canSave() && !map_controller_.operationRunning() && !chunk_editor_.dirty() && !chunk_editor_.loading() &&
+           world_entities_.loaded() && !world_entities_.loading() && !world_entities_.stale();
+}
+
+bool WorldSession::deleteEntityRegion(int row) {
+    if (!canDeleteEntityRegion()) return false;
+    const auto region = world_entities_.regionPosition(row);
+    if (!region) return false;
+    auto targets = world_entities_.regionTargets(row);
+    if (targets.empty()) return false;
+    if (chunk_editor_.hasChunk()) {
+        const bl::chunk_pos edited(chunk_editor_.chunkX(), chunk_editor_.chunkZ(), chunk_editor_.dimension());
+        if (std::any_of(targets.begin(), targets.end(), [&](const auto& target) { return target.sourceChunk == edited; }))
+            chunk_editor_.clear();
+    }
+    deleting_entity_region_ = row;
+    entity_delete_revision_ = world_entities_.revision();
+    if (!map_controller_.deleteRegionEntitiesAsync(std::move(targets), *region)) {
+        deleting_entity_region_ = -1;
+        return false;
+    }
+    emit entityRegionDeletionChanged();
+    emit canSaveChanged();
+    return true;
+}
+
+QVariantList WorldSession::titleBarNavigationSections() const {
+    QVariantList sections{QVariantMap{{QStringLiteral("title"), tr("World entities")},
+        {QStringLiteral("iconName"), QStringLiteral("villager")}, {QStringLiteral("count"), 0},
+        {QStringLiteral("dirty"), false}}};
+    sections.append(global_data_.sections());
+    return sections;
+}
 
 void WorldSession::setWorkspaceSection(int section) {
     if (section < 0 || workspace_section_ == section) return;
@@ -75,9 +139,24 @@ void WorldSession::setActive(bool active) {
 void WorldSession::ensureTerrainData() {
     if (terrain_data_) return;
     terrain_data_ = std::make_unique<TerrainDataProvider>(this);
+    terrain_data_->setWorldEntities(&world_entities_);
     // The session may already be active when its renderer-independent provider
     // is created. In that case no later activeChanged signal will arrive.
     terrain_data_->setActive(active());
+}
+
+void WorldSession::refreshAddonResources() {
+    if (!loader_ || !loader_->isOpen() || closing_) return;
+    setIndexLoading(loader_->preloadAllChunkCoords());
+    loader_->refreshResources();
+    if (terrain_data_) terrain_data_->reload();
+    world_entities_.invalidate();
+    chunk_editor_.refreshResources();
+    voxel_view_.refreshResources();
+    for (const auto& entry : global_data_.sections()) {
+        auto* section = qobject_cast<GlobalNbtSection*>(entry.value<QObject*>());
+        if (section && section->structurePreview()) section->structurePreview()->refreshResources();
+    }
 }
 
 void WorldSession::open() {
@@ -93,7 +172,7 @@ void WorldSession::open() {
     setIndexProgress(0, 0);
     setIndexLoading(setting::current().preloadAllChunkCoords);
     setState(State::Running);
-    opening_loader_ = std::make_unique<AsyncLevelLoader>(&context_.resources());
+    opening_loader_ = std::make_unique<AsyncLevelLoader>(world_resources_.get());
     opening_loader_->setPreloadAllChunkCoords(setting::current().preloadAllChunkCoords);
     opening_loader_->setChunkOverviewEnabled(setting::current().chunkOverviewEnabled);
     connect(opening_loader_.get(), &AsyncLevelLoader::chunkCoordsPreloadProgress, this,
@@ -109,7 +188,11 @@ void WorldSession::open() {
     LOG_F(INFO, "World open started: path=%s, xorMode=%d, preloadChunkCoords=%d, chunkOverview=%d, loadGlobalData=%d", native_path.c_str(),
           xor_settings.mode, setting::current().preloadAllChunkCoords, setting::current().chunkOverviewEnabled,
           setting::current().loadGlobalData);
-    open_watcher_.setFuture(QtConcurrent::run([loader, native_path, xor_settings] {
+    open_watcher_.setFuture(QtConcurrent::run([loader, resources = world_resources_.get(), native_path, xor_settings] {
+        const auto catalog = AddonResources::load({}, QString::fromStdString(native_path));
+        for (const auto& warning : catalog->warnings) qWarning().noquote() << warning;
+        if (!catalog->error.isEmpty()) qWarning().noquote() << catalog->error;
+        resources->setAddonResources(catalog);
         return world_database::open(QString::fromStdString(native_path), xor_settings,
                                     [loader, &native_path](const std::string& key, std::shared_ptr<leveldb::Env> env) {
                                         return loader->open(native_path, key, std::move(env));
@@ -131,6 +214,8 @@ void WorldSession::close() {
     if (save_watcher_.isRunning()) save_watcher_.waitForFinished();
     map_controller_.waitForOperation();
     global_data_.stopAndWait();
+    deleting_entity_region_ = -1;
+    world_entities_.setLoader(nullptr);
     chunk_editor_.setLoader(nullptr);
     voxel_view_.setLoader(nullptr);
     if (loader_) {
@@ -156,6 +241,7 @@ void WorldSession::onOpenFinished() {
         return;
     }
     loader_ = std::move(opening_loader_);
+    world_entities_.setLoader(loader_.get());
     chunk_editor_.setLoader(loader_.get());
     voxel_view_.setLoader(loader_.get());
     if (terrain_data_) terrain_data_->setLoader(loader_.get());
