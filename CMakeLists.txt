@@ -383,6 +383,13 @@ if(WIN32)
         # RtlLookupFunctionEntry/RtlVirtualUnwind.
         target_compile_definitions(BedrockMapCore PUBLIC BEDROCKMAP_ENABLE_CRASH_HANDLER=1)
         target_link_libraries(BedrockMapCore PUBLIC backtrace ntdll)
+
+        include(CheckLibraryExists)
+        check_library_exists(pthread nanosleep64 "" BEDROCKMAP_HAS_NANOSLEEP64)
+        if(NOT BEDROCKMAP_HAS_NANOSLEEP64)
+            target_compile_definitions(BedrockMapCore PRIVATE BEDROCKMAP_NEEDS_NANOSLEEP64=1)
+            target_link_libraries(BedrockMapCore PRIVATE pthread)
+        endif()
     endif()
 endif()
 
