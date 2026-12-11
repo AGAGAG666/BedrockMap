@@ -164,6 +164,7 @@ void WorldSession::open() {
     setIndexProgress(0, 0);
     setIndexLoading(setting::current().preloadAllChunkCoords);
     setState(State::Running);
+    qInfo("[WorldOpen] Creating level loader");
     opening_loader_ = std::make_unique<AsyncLevelLoader>(world_resources_.get());
     opening_loader_->setPreloadAllChunkCoords(setting::current().preloadAllChunkCoords);
     opening_loader_->setChunkOverviewEnabled(setting::current().chunkOverviewEnabled);
@@ -179,13 +180,16 @@ void WorldSession::open() {
     const auto mode = setting::current().leveldbXorMode;
     const auto configured_key = setting::current().leveldbXorKey.toStdString();
     open_watcher_.setFuture(QtConcurrent::run([loader, resources = world_resources_.get(), native_path, mode, configured_key] {
+        qInfo("[WorldOpen] Loading add-on resources");
         const auto catalog = AddonResources::load({}, QString::fromStdString(native_path));
         for (const auto& warning : catalog->warnings) qWarning().noquote() << warning;
         if (!catalog->error.isEmpty()) qWarning().noquote() << catalog->error;
         resources->setAddonResources(catalog);
+        qInfo("[WorldOpen] Preparing LevelDB environment");
         auto env = std::make_shared<platform::WorldEnv>();
         const bool useConfiguredKey = mode != 0 && (mode == 1 || leveldb_xor::isEncrypted(QString::fromStdString(native_path)));
         const auto key = useConfiguredKey ? configured_key : std::string{};
+        qInfo("[WorldOpen] Opening world storage");
         if (loader->open(native_path, key, env)) return OpenResult::Opened;
         return env->writeAccessDenied() ? OpenResult::WriteAccessDenied : OpenResult::Failed;
     }));
@@ -222,6 +226,7 @@ void WorldSession::close() {
 
 void WorldSession::onOpenFinished() {
     if (closing_) return;
+    qInfo("[WorldOpen] Applying storage open result");
     if (open_watcher_.result() != OpenResult::Opened) {
         opening_loader_.reset();
         setErrorCode(open_watcher_.result() == OpenResult::WriteAccessDenied ? QStringLiteral("world-write-denied")
@@ -247,8 +252,10 @@ void WorldSession::onOpenFinished() {
         setIndexLoading(false);
     }
     setProgress(100);
+    qInfo("[WorldOpen] Activating ready world");
     setState(State::Succeeded);
     emit opened();
+    qInfo("[WorldOpen] World opened");
 }
 
 bool WorldSession::commit() {

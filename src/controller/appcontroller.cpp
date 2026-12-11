@@ -331,6 +331,7 @@ void AppController::openWorldFolder(const QUrl& url) {
 }
 
 void AppController::openWorld(const QString& path, const QString& title) {
+    LOG_F(INFO, "[WorldOpen] Open requested");
     if (!checkWorldFileOperationIdle()) return;
     // LevelDB uses the default Env, which cannot open privileged paths.
     if (io::isPrivilegedPath(path)) {
@@ -338,8 +339,11 @@ void AppController::openWorld(const QString& path, const QString& title) {
         return;
     }
     if (auto* session = sessions_.openWorld(path, title)) {
+        LOG_F(INFO, "[WorldOpen] Preparing terrain provider");
         if (auto* world = qobject_cast<WorldSession*>(session)) world->ensureTerrainData();
+        LOG_F(INFO, "[WorldOpen] Showing workspace");
         setWorkspaceOpen(true);
+        LOG_F(INFO, "[WorldOpen] Workspace shown");
     }
 }
 

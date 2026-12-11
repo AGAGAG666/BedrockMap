@@ -66,7 +66,7 @@ namespace {
 }  // namespace
 
 LogModel::LogModel(int& argc, char** argv, QObject* parent) : QAbstractListModel(parent) {
-    loguru::g_flush_interval_ms = 250;
+    loguru::g_flush_interval_ms = 0;
     loguru::add_callback(CallbackId, &LogModel::receive, this, loguru::Verbosity_MAX);
     previous_handler_ = qInstallMessageHandler(qtMessage);
     const QString file = app_paths::logDirectory() + QLatin1Char('/') +

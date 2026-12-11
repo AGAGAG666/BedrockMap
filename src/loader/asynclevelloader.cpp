@@ -75,6 +75,7 @@ ChunkRegion* AsyncLevelLoader::peekRegion(const region_pos& p, bool& empty) {
 
 bool AsyncLevelLoader::open(const std::string& path, const std::string& xor_key, std::shared_ptr<leveldb::Env> env) {
     this->loaded_ = this->storage_.open(path, xor_key, std::move(env));
+    LOG_F(INFO, "[WorldOpen] Storage open returned: %s", this->loaded_ ? "ok" : "failed");
     if (this->loaded_) {
         if (this->preload_all_chunk_coords_) {
             LOG_F(INFO, "Start loading all chunk cooords");

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - build/windows-pre-sync-21da500
+      - build/windows-world-open-diag
 
 jobs:
   build:
