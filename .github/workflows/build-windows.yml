@@ -20,6 +20,29 @@ jobs:
           arch: win64_mingw
           modules: qtshadertools qtimageformats
           tools: tools_mingw1310,qt.tools.win64_mingw1310
+      - uses: actions/checkout@v4
+        with:
+          repository: ianlancetaylor/libbacktrace
+          ref: 1db85642e3fca189cf4e076f840a45d6934b2456
+          path: ci-libbacktrace
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          path-type: inherit
+          install: make
+      - name: Build libbacktrace with Qt MinGW
+        shell: msys2 {0}
+        working-directory: ci-libbacktrace
+        run: |
+          set -e
+          prefix="$(cygpath -u "$RUNNER_TEMP")/libbacktrace"
+          CC=gcc ./configure --host=x86_64-w64-mingw32 --prefix="$prefix" --disable-shared --enable-static
+          make -j2
+          make install
+          {
+            echo "CPLUS_INCLUDE_PATH=$(cygpath -w "$prefix/include")"
+            echo "LIBRARY_PATH=$(cygpath -w "$prefix/lib")"
+          } >> "$(cygpath -u "$GITHUB_ENV")"
       - name: Build and package Windows x64
         shell: pwsh
         env:
@@ -34,7 +57,7 @@ jobs:
             Select-Object -First 1
           if (-not $fxc) { throw 'Windows SDK fxc.exe was not found.' }
           $env:PATH = "$($fxc.DirectoryName);$env:PATH"
-          ./scripts/deploy.ps1
+          ./scripts/deploy.ps1 -BacktraceLicense ci-libbacktrace/LICENSE
       - uses: actions/upload-artifact@v4
         with:
           name: BedrockMap-Windows-x86_64

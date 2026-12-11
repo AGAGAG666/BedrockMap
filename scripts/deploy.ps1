@@ -1,3 +1,5 @@
+param([string]$BacktraceLicense)
+
 $qtPath = $env:QT_ROOT
 if (-not $qtPath) {
     Write-Error "Env 'QT_ROOT' is not set"
@@ -40,6 +42,9 @@ if (Test-Path $release_dir) {
 New-Item -Path "." -Name $release_dir -ItemType Directory 
 
 Copy-Item -Path "$build_dir\BedrockMap.exe" -Destination $release_dir
+if ($BacktraceLicense) {
+    Copy-Item -LiteralPath $BacktraceLicense -Destination (Join-Path $release_dir "LICENSE.libbacktrace")
+}
 
 # Deploy Qt runtime files for the standalone package.
 Push-Location $release_dir

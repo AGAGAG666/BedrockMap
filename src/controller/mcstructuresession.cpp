@@ -16,7 +16,7 @@ McstructureSession::McstructureSession(const QUrl& url, QString title, AppContex
     document_.setReadOnly(true);
     connect(controller_, &BlockVolumeController::voxelChanged, this, [this] {
         const auto volume = controller_->volume();
-        document_.loadSharedMemory(volume ? volume->documentRoot : nullptr, title());
+        document_.loadSharedMemory(volume ? volume->documentRoot : nullptr, this->title());
     });
 }
 
