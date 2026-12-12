@@ -78,13 +78,6 @@ foreach ($library in $unusedStyleLibraries) {
     Remove-Item -LiteralPath $library.FullName -Force
 }
 
-# Keep debug information in the build tree, but not in the user-facing package.
-$strip = (Get-Command strip -ErrorAction Stop).Source
-& $strip --strip-unneeded (Join-Path $releaseRoot "BedrockMap.exe")
-if ($LASTEXITCODE -ne 0) {
-    throw "Failed to strip packaged executable ($LASTEXITCODE)."
-}
-
 # windeployqt may copy runtime DLLs from the Qt installation. Replace them
 # with the versions from the compiler used to build this project.
 $mingwBin = Split-Path (Get-Command gcc -ErrorAction Stop).Source -Parent

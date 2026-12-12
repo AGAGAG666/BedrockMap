@@ -2,6 +2,7 @@
 
 #include <QFileInfo>
 #include <memory>
+#include "loguru/loguru.hpp"
 
 #ifdef _WIN32
 #include <QDir>
@@ -53,7 +54,10 @@ namespace platform {
 
 #ifdef _WIN32
     leveldb::Status WorldEnv::NewSequentialFile(const std::string& path, leveldb::SequentialFile** result) {
-        return target()->NewSequentialFile(levelDbPath(path), result);
+        LOG_F(INFO, "[WorldOpen] Opening sequential file: %s", QFileInfo(QString::fromStdString(path)).fileName().toStdString().c_str());
+        const auto status = target()->NewSequentialFile(levelDbPath(path), result);
+        LOG_F(INFO, "[WorldOpen] Sequential file open returned: %s", status.ToString().c_str());
+        return status;
     }
 
     leveldb::Status WorldEnv::NewRandomAccessFile(const std::string& path, leveldb::RandomAccessFile** result) {

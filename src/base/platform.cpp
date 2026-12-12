@@ -92,7 +92,11 @@ namespace platform {
             return 0;  // keep walking
         }
 
-        void symbol_pc(Sink* sink, uintptr_t pc) { backtrace_pcinfo(g_state, pc, frame_cb, backtrace_error_cb, sink); }
+        void symbol_pc(Sink* sink, uintptr_t pc) {
+            sink_printf(sink, "  pc=0x%llx exe_base=0x%llx\n", static_cast<unsigned long long>(pc),
+                        reinterpret_cast<unsigned long long>(GetModuleHandleW(nullptr)));
+            backtrace_pcinfo(g_state, pc, frame_cb, backtrace_error_cb, sink);
+        }
 
         // x64 unwinding uses the per-function .pdata/.xdata unwind info via
         // RtlLookupFunctionEntry/RtlVirtualUnwind (the same metadata the OS uses for

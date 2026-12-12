@@ -376,7 +376,7 @@ if(WIN32)
         else()
             set(_dbg_flag -g1)
         endif()
-        foreach(_target BedrockMapCore BedrockMap)
+        foreach(_target BedrockMapCore BedrockMap bedrock-level)
             target_compile_options(${_target} PRIVATE ${_dbg_flag} -fno-omit-frame-pointer)
         endforeach()
         # The crash handler lives in the core. ntdll provides
